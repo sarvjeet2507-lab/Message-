@@ -1,0 +1,88 @@
+package com.example.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.LumiSettings
+import com.example.data.model.ThemeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.lumiDataStore: DataStore<Preferences> by preferencesDataStore(name = "lumi_settings")
+
+class LumiPreferences(private val context: Context) {
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val SPAM_PROTECTOR_ENABLED = booleanPreferencesKey("spam_protector_enabled")
+        val HIDE_NOTIFICATION_PREVIEWS = booleanPreferencesKey("hide_notification_previews")
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
+        val PREFERRED_SIM_ID = intPreferencesKey("preferred_sim_id")
+        val HAS_SEEN_DEFAULT_PROMPT = booleanPreferencesKey("has_seen_default_prompt")
+        val USER_DECLINED_DEFAULT_SMS = booleanPreferencesKey("user_declined_default_sms")
+        val ADAPTIVE_REFRESH_ENABLED = booleanPreferencesKey("adaptive_refresh_enabled")
+        val ECO_THERMAL_GUARD_ENABLED = booleanPreferencesKey("eco_thermal_guard_enabled")
+    }
+
+    val settings: Flow<LumiSettings> = context.lumiDataStore.data.map { prefs ->
+        val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
+        val themeMode = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.SYSTEM)
+        LumiSettings(
+            themeMode = themeMode,
+            spamProtectorEnabled = prefs[Keys.SPAM_PROTECTOR_ENABLED] ?: true,
+            hideNotificationPreviews = prefs[Keys.HIDE_NOTIFICATION_PREVIEWS] ?: false,
+            notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
+            vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
+            preferredSimId = prefs[Keys.PREFERRED_SIM_ID] ?: -1,
+            hasSeenDefaultSmsPrompt = prefs[Keys.HAS_SEEN_DEFAULT_PROMPT] ?: false,
+            userDeclinedDefaultSms = prefs[Keys.USER_DECLINED_DEFAULT_SMS] ?: false,
+            adaptiveRefreshEnabled = prefs[Keys.ADAPTIVE_REFRESH_ENABLED] ?: true,
+            ecoThermalGuardEnabled = prefs[Keys.ECO_THERMAL_GUARD_ENABLED] ?: true
+        )
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.lumiDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setSpamProtectorEnabled(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.SPAM_PROTECTOR_ENABLED] = enabled }
+    }
+
+    suspend fun setHideNotificationPreviews(hidden: Boolean) {
+        context.lumiDataStore.edit { it[Keys.HIDE_NOTIFICATION_PREVIEWS] = hidden }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setVibrationEnabled(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.VIBRATION_ENABLED] = enabled }
+    }
+
+    suspend fun setPreferredSimId(subId: Int) {
+        context.lumiDataStore.edit { it[Keys.PREFERRED_SIM_ID] = subId }
+    }
+
+    suspend fun markDefaultSmsPromptSeen(declined: Boolean) {
+        context.lumiDataStore.edit {
+            it[Keys.HAS_SEEN_DEFAULT_PROMPT] = true
+            it[Keys.USER_DECLINED_DEFAULT_SMS] = declined
+        }
+    }
+
+    suspend fun setAdaptiveRefreshEnabled(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.ADAPTIVE_REFRESH_ENABLED] = enabled }
+    }
+
+    suspend fun setEcoThermalGuardEnabled(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.ECO_THERMAL_GUARD_ENABLED] = enabled }
+    }
+}

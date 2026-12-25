@@ -1,0 +1,113 @@
+package com.example.data.model
+
+enum class AppTab(val route: String, val label: String) {
+    INBOX("inbox", "Inbox"),
+    CHATS("chats", "Chats"),
+    CONTACTS("contacts", "Contacts"),
+    SETTINGS("settings", "Settings")
+}
+
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+enum class MessageStatus {
+    RECEIVED,
+    PENDING,
+    SENT,
+    DELIVERED,
+    FAILED
+}
+
+data class SmsMessage(
+    val id: String,
+    val threadKey: String,
+    val address: String,
+    val body: String,
+    val timestamp: Long,
+    val isIncoming: Boolean,
+    val isRead: Boolean,
+    val status: MessageStatus = if (isIncoming) MessageStatus.RECEIVED else MessageStatus.SENT,
+    val subscriptionId: Int = -1,
+    val isMms: Boolean = false,
+    val mediaUri: String? = null,
+    val dedupKey: String = "",
+    val deletedAtMillis: Long? = null
+)
+
+data class Conversation(
+    val threadKey: String,
+    val address: String,
+    val displayName: String,
+    val photoUri: String? = null,
+    val lastMessagePreview: String,
+    val lastTimestamp: Long,
+    val unreadCount: Int = 0,
+    val isPinned: Boolean = false,
+    val isSpam: Boolean = false,
+    val spamReasons: List<String> = emptyList(),
+    val isBlocked: Boolean = false,
+    val isMmsLast: Boolean = false,
+    val providerThreadId: Long = -1L
+)
+
+data class ContactInfo(
+    val id: String,
+    val displayName: String,
+    val phoneNumber: String,
+    val normalizedKey: String,
+    val photoUri: String? = null
+)
+
+data class SimCardInfo(
+    val subscriptionId: Int,
+    val slotIndex: Int,
+    val displayName: String,
+    val carrierName: String,
+    val number: String? = null
+)
+
+data class SpamCheckResult(
+    val isSuspicious: Boolean,
+    val score: Int,
+    val reasons: List<String>
+)
+
+data class ScheduledSms(
+    val id: Long,
+    val recipient: String,
+    val displayName: String,
+    val body: String,
+    val scheduledAtMillis: Long,
+    val subscriptionId: Int,
+    val requireConfirmation: Boolean,
+    val status: String
+)
+
+data class BlockedNumber(
+    val normalizedKey: String,
+    val displayNumber: String,
+    val label: String?,
+    val blockedAtMillis: Long
+)
+
+data class LumiSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val spamProtectorEnabled: Boolean = true,
+    val hideNotificationPreviews: Boolean = false,
+    val notificationsEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
+    val preferredSimId: Int = -1,
+    val hasSeenDefaultSmsPrompt: Boolean = false,
+    val userDeclinedDefaultSms: Boolean = false,
+    val adaptiveRefreshEnabled: Boolean = true,
+    val ecoThermalGuardEnabled: Boolean = true
+)
+
+sealed interface LoadResult<out T> {
+    data object Loading : LoadResult<Nothing>
+    data class Success<T>(val data: T) : LoadResult<T>
+    data class Error(val message: String) : LoadResult<Nothing>
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Messages",
+  "description": "A fast, lightweight SMS & MMS messaging app with a transparent white Liquid Glass interface, Recently Deleted recovery, spam protection, number blocking, and adaptive 1–185 Hz display optimization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
