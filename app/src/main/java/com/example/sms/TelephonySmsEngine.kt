@@ -113,12 +113,14 @@ class TelephonySmsEngine(private val context: Context) {
 
                 var count = 0
                 while (cursor.moveToNext() && count < limit) {
-                    val address = if (addrIdx >= 0) cursor.getString(addrIdx).orEmpty() else ""
+                    val rawAddress = if (addrIdx >= 0) cursor.getString(addrIdx).orEmpty().trim() else ""
+                    val type = if (typeIdx >= 0) cursor.getInt(typeIdx) else Telephony.Sms.MESSAGE_TYPE_INBOX
+                    if (type == Telephony.Sms.MESSAGE_TYPE_DRAFT) continue
+                    val isIncoming = type == Telephony.Sms.MESSAGE_TYPE_INBOX
+                    val address = rawAddress.ifBlank { if (isIncoming) "Unknown" else "" }
                     if (address.isBlank()) continue
                     val body = if (bodyIdx >= 0) cursor.getString(bodyIdx).orEmpty() else ""
                     val timestamp = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
-                    val type = if (typeIdx >= 0) cursor.getInt(typeIdx) else Telephony.Sms.MESSAGE_TYPE_INBOX
-                    val isIncoming = type == Telephony.Sms.MESSAGE_TYPE_INBOX
                     val isRead = if (readIdx >= 0) cursor.getInt(readIdx) == 1 else true
                     val subId = if (subIdx >= 0) cursor.getInt(subIdx) else -1
                     val id = if (idIdx >= 0) cursor.getString(idIdx).orEmpty() else "$timestamp"
@@ -185,10 +187,11 @@ class TelephonySmsEngine(private val context: Context) {
                     val timestamp = if (rawDate in 1..9999999999L) rawDate * 1000L else rawDate
                     val isRead = if (readIdx >= 0) cursor.getInt(readIdx) == 1 else true
                     val msgBox = if (boxIdx >= 0) cursor.getInt(boxIdx) else Telephony.Mms.MESSAGE_BOX_INBOX
+                    if (msgBox == Telephony.Mms.MESSAGE_BOX_DRAFTS) continue
                     val isIncoming = msgBox == Telephony.Mms.MESSAGE_BOX_INBOX
                     val subId = if (subIdx >= 0) cursor.getInt(subIdx) else -1
 
-                    val address = readMmsAddress(mmsId) ?: continue
+                    val address = readMmsAddress(mmsId, isIncoming) ?: continue
                     val (text, mediaUri) = readMmsParts(mmsId)
                     val key = PhoneNumberUtils.normalizeKey(address)
                     val displayBody = text.ifBlank { if (mediaUri != null) "MMS attachment" else "MMS message" }
@@ -217,17 +220,21 @@ class TelephonySmsEngine(private val context: Context) {
         return list
     }
 
-    private fun readMmsAddress(mmsId: String): String? = runCatching {
+    private fun readMmsAddress(mmsId: String, isIncoming: Boolean): String? = runCatching {
         val uri = Uri.parse("content://mms/$mmsId/addr")
+        val preferredType = if (isIncoming) 137 else 151 // 137 = FROM, 151 = TO
+        var fallback: String? = null
         context.contentResolver.query(uri, arrayOf("address", "type"), null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val addr = c.getString(0)?.trim().orEmpty()
+                val type = c.getInt(1)
                 if (addr.isNotBlank() && addr != "insert-address-token") {
-                    return addr
+                    if (type == preferredType) return addr
+                    if (fallback == null) fallback = addr
                 }
             }
         }
-        null
+        fallback
     }.getOrNull()
 
     private fun readMmsParts(mmsId: String): Pair<String, String?> = runCatching {

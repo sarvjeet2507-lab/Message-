@@ -50,7 +50,12 @@ data class Conversation(
     val spamReasons: List<String> = emptyList(),
     val isBlocked: Boolean = false,
     val isMmsLast: Boolean = false,
-    val providerThreadId: Long = -1L
+    val providerThreadId: Long = -1L,
+    val hasIncomingMessage: Boolean = false,
+    val lastIncomingPreview: String = "",
+    val lastIncomingTimestamp: Long = 0L,
+    val isMmsLastIncoming: Boolean = false,
+    val isLastOutgoing: Boolean = false
 )
 
 data class ContactInfo(
@@ -59,6 +64,21 @@ data class ContactInfo(
     val phoneNumber: String,
     val normalizedKey: String,
     val photoUri: String? = null
+)
+
+data class ContactProfile(
+    val contactId: String? = null,
+    val displayName: String,
+    val primaryPhone: String,
+    val phoneNumbers: List<Pair<String, String>> = emptyList(),
+    val photoUri: String? = null,
+    val birthday: String? = null,
+    val emails: List<Pair<String, String>> = emptyList(),
+    val organization: String? = null,
+    val jobTitle: String? = null,
+    val address: String? = null,
+    val note: String? = null,
+    val isSavedContact: Boolean = false
 )
 
 data class SimCardInfo(
@@ -103,7 +123,8 @@ data class LumiSettings(
     val hasSeenDefaultSmsPrompt: Boolean = false,
     val userDeclinedDefaultSms: Boolean = false,
     val adaptiveRefreshEnabled: Boolean = true,
-    val ecoThermalGuardEnabled: Boolean = true
+    val ecoThermalGuardEnabled: Boolean = true,
+    val hasCompletedInitialSmsSync: Boolean = false
 )
 
 sealed interface LoadResult<out T> {

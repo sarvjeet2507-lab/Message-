@@ -128,14 +128,25 @@ fun ChatsScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = glass.glassFill,
-                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                            labelColor = MaterialTheme.colorScheme.onSurface,
+                            iconColor = glass.mutedInk,
+                            selectedContainerColor = if (glass.isDark) {
+                                androidx.compose.ui.graphics.Color(0x47FFFFFF)
+                            } else {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            },
+                            selectedLabelColor = if (glass.isDark) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.primary,
+                            selectedLeadingIconColor = if (glass.isDark) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.primary
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = selected,
-                            borderColor = glass.borderBottom,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            borderColor = glass.borderTop.copy(alpha = 0.72f),
+                            selectedBorderColor = if (glass.isDark) {
+                                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            }
                         ),
                         modifier = Modifier.testTag("chats_filter_${option.name.lowercase()}")
                     )
@@ -173,7 +184,8 @@ fun ChatsScreen(
                     conversation = conv,
                     onOpen = { onOpenConversation(conv.address) },
                     onTogglePin = { viewModel.togglePin(conv.threadKey) },
-                    showSpamIndicator = false
+                    showSpamIndicator = false,
+                    showOutgoingPrefix = true
                 )
             }
         }

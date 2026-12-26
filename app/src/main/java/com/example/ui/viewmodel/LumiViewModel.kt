@@ -118,11 +118,14 @@ class LumiViewModel(
     private var lastSmsSyncAtMillis: Long = 0L
     private var lastContactsLoadAtMillis: Long = 0L
 
+    private var hasLoadedContactsThisSession: Boolean = false
+    private var initialSyncAttemptedThisSession: Boolean = false
+
     init {
         viewModelScope.launch {
             container.messageRepository.purgeExpiredDeletedMessages()
         }
-        refreshSystemState(promptIfFirstLaunch = true, forceSync = true)
+        refreshSystemState(promptIfFirstLaunch = true, forceSync = false)
     }
 
     fun refreshSystemState(promptIfFirstLaunch: Boolean = false, forceSync: Boolean = false) {
@@ -144,11 +147,22 @@ class LumiViewModel(
                 container.messageRepository.purgeExpiredDeletedMessages(now)
             }
         }
-        if (snapshot.hasContacts && (forceSync || now - lastContactsLoadAtMillis > CONTACTS_COOLDOWN_MS)) {
+        if (snapshot.hasContacts && (forceSync || !hasLoadedContactsThisSession || now - lastContactsLoadAtMillis > CONTACTS_COOLDOWN_MS)) {
             loadContacts()
         }
-        if (snapshot.hasReadSms && (forceSync || now - lastSmsSyncAtMillis > SMS_SYNC_COOLDOWN_MS)) {
-            syncSmsFromProvider()
+        // Only auto-import from the system SMS provider once on first setup (never on every app open/resume).
+        if (snapshot.hasReadSms) {
+            if (forceSync) {
+                syncSmsFromProvider(markInitialComplete = true, showSuccessMessage = true)
+            } else if (!initialSyncAttemptedThisSession) {
+                initialSyncAttemptedThisSession = true
+                viewModelScope.launch {
+                    val current = container.preferences.settings.first()
+                    if (!current.hasCompletedInitialSmsSync) {
+                        syncSmsFromProvider(markInitialComplete = true, showSuccessMessage = false)
+                    }
+                }
+            }
         }
         if (promptIfFirstLaunch && !snapshot.isDefaultSmsApp) {
             viewModelScope.launch {
@@ -182,6 +196,7 @@ class LumiViewModel(
             result.onSuccess { list ->
                 _contacts.value = list
                 _contactsError.value = null
+                hasLoadedContactsThisSession = true
                 lastContactsLoadAtMillis = System.currentTimeMillis()
             }.onFailure { err ->
                 _contactsError.value = err.message ?: "Could not load contacts."
@@ -189,13 +204,27 @@ class LumiViewModel(
         }
     }
 
-    fun syncSmsFromProvider() {
+    fun syncSmsFromProvider(
+        markInitialComplete: Boolean = true,
+        showSuccessMessage: Boolean = false
+    ) {
         if (_isSyncing.value) return
         viewModelScope.launch {
             _isSyncing.value = true
             val result = container.messageRepository.syncFromTelephonyProvider()
-            result.onSuccess {
+            result.onSuccess { addedCount ->
                 lastSmsSyncAtMillis = System.currentTimeMillis()
+                if (markInitialComplete) {
+                    container.preferences.markInitialSmsSyncCompleted(true)
+                }
+                if (showSuccessMessage) {
+                    val msg = if (addedCount > 0) {
+                        "Synced $addedCount new message(s) from device."
+                    } else {
+                        "Messages are already up to date."
+                    }
+                    _events.emit(msg)
+                }
             }.onFailure { err ->
                 _events.emit(err.message ?: "Unable to read SMS history.")
             }
@@ -214,6 +243,13 @@ class LumiViewModel(
     fun resolveContact(address: String): ContactInfo? {
         val key = PhoneNumberUtils.normalizeKey(address)
         return _contacts.value.firstOrNull { it.normalizedKey == key }
+    }
+
+    suspend fun loadContactProfile(address: String): com.example.data.model.ContactProfile {
+        return container.contactsRepository.loadFullContactProfile(
+            address = address,
+            fallbackContact = resolveContact(address)
+        )
     }
 
     fun markThreadRead(address: String) {

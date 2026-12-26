@@ -183,7 +183,12 @@ class MessageRepository(
                 isSpam = isSpam,
                 spamReasons = reasons,
                 isBlocked = threadKey in blockedSet,
-                isMmsLast = latest.isMms
+                isMmsLast = latest.isMms,
+                hasIncomingMessage = lastIncoming != null,
+                lastIncomingPreview = lastIncoming?.body.orEmpty(),
+                lastIncomingTimestamp = lastIncoming?.timestamp ?: 0L,
+                isMmsLastIncoming = lastIncoming?.isMms == true,
+                isLastOutgoing = !latest.isIncoming
             )
         }.sortedWith(
             compareByDescending<Conversation> { it.isPinned }

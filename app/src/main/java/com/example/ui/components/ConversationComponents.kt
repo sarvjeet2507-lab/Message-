@@ -42,7 +42,8 @@ fun ConversationRowCard(
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
-    showSpamIndicator: Boolean = true
+    showSpamIndicator: Boolean = true,
+    showOutgoingPrefix: Boolean = false
 ) {
     val glass = LocalLumiGlass.current
     GlassCard(
@@ -109,7 +110,7 @@ fun ConversationRowCard(
                     Text(
                         text = conversation.address,
                         style = MaterialTheme.typography.bodySmall,
-                        color = glass.mutedInk.copy(alpha = 0.85f),
+                        color = glass.mutedInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -129,8 +130,13 @@ fun ConversationRowCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                     }
+                    val previewText = if (showOutgoingPrefix && conversation.isLastOutgoing) {
+                        "You: ${conversation.lastMessagePreview}"
+                    } else {
+                        conversation.lastMessagePreview
+                    }
                     Text(
-                        text = conversation.lastMessagePreview,
+                        text = previewText,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = if (conversation.unreadCount > 0) FontWeight.Medium else FontWeight.Normal
                         ),
@@ -148,7 +154,7 @@ fun ConversationRowCard(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(glass.danger.copy(alpha = 0.14f))
+                                .background(glass.danger.copy(alpha = 0.16f))
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -178,7 +184,7 @@ fun ConversationRowCard(
                             Text(
                                 text = if (conversation.unreadCount > 99) "99+" else "${conversation.unreadCount}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     }
@@ -191,7 +197,7 @@ fun ConversationRowCard(
                 Icon(
                     imageVector = if (conversation.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                     contentDescription = if (conversation.isPinned) "Unpin conversation" else "Pin conversation",
-                    tint = if (conversation.isPinned) MaterialTheme.colorScheme.primary else glass.mutedInk.copy(alpha = 0.65f),
+                    tint = if (conversation.isPinned) MaterialTheme.colorScheme.primary else glass.mutedInk.copy(alpha = 0.8f),
                     modifier = Modifier.size(18.dp)
                 )
             }

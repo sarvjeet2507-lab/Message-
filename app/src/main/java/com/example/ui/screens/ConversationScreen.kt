@@ -8,11 +8,15 @@ import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +78,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,12 +95,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,6 +113,7 @@ import com.example.core.AttachmentMeta
 import com.example.core.ChatShareHelper
 import com.example.core.FormatUtils
 import com.example.core.PhoneNumberUtils
+import com.example.data.model.ContactProfile
 import com.example.data.model.MessageStatus
 import com.example.data.model.SmsMessage
 import com.example.sms.VoiceAudioPlayer
@@ -113,9 +122,11 @@ import com.example.sms.createTempCameraPhotoUri
 import com.example.sms.formatDurationSeconds
 import com.example.ui.components.ChatAttachmentSheet
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.ContactProfileGlassDialog
 import com.example.ui.components.DefaultSmsBanner
 import com.example.ui.components.EmojiPickerPanel
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassScheduleMessageDialog
 import com.example.ui.components.GlassSearchBar
 import com.example.ui.components.ShareContactPickerSheet
 import com.example.ui.theme.LocalLumiGlass
@@ -123,7 +134,7 @@ import com.example.ui.viewmodel.LumiViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ConversationScreen(
     address: String,
@@ -153,10 +164,13 @@ fun ConversationScreen(
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showDetailsSheet by remember { mutableStateOf(false) }
+    var loadedProfile by remember(address) { mutableStateOf<ContactProfile?>(null) }
+    var isLoadingProfile by remember(address) { mutableStateOf(false) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showShareContactSheet by remember { mutableStateOf(false) }
     var isFetchingLocation by remember { mutableStateOf(false) }
     var showEmojiPicker by rememberSaveable { mutableStateOf(false) }
+    var showScheduleDialog by remember { mutableStateOf(false) }
     var pendingDeleteMessage by remember { mutableStateOf<SmsMessage?>(null) }
     var showDeleteConversationConfirm by remember { mutableStateOf(false) }
     var pendingMediaMeta by remember { mutableStateOf<AttachmentMeta?>(null) }
@@ -383,6 +397,14 @@ fun ConversationScreen(
         viewModel.markThreadRead(address)
     }
 
+    LaunchedEffect(showDetailsSheet, address) {
+        if (showDetailsSheet) {
+            isLoadingProfile = true
+            loadedProfile = viewModel.loadContactProfile(address)
+            isLoadingProfile = false
+        }
+    }
+
     LaunchedEffect(visibleMessages.size) {
         if (visibleMessages.isNotEmpty() && searchQuery.isBlank()) {
             listState.animateScrollToItem(visibleMessages.lastIndex)
@@ -416,27 +438,37 @@ fun ConversationScreen(
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                ContactAvatar(
-                    displayName = displayName,
-                    photoUri = conversation?.photoUri,
-                    size = 40.dp
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showDetailsSheet = true }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                        .testTag("conversation_profile_header")
+                ) {
+                    ContactAvatar(
+                        displayName = displayName,
+                        photoUri = conversation?.photoUri,
+                        size = 40.dp
                     )
-                    Text(
-                        text = if (displayName != address) address else "SMS • Carrier network",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glass.mutedInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (displayName != address) address else "Unknown sender • SMS",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.mutedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 IconButton(
                     onClick = { searchVisible = !searchVisible },
@@ -678,16 +710,49 @@ fun ConversationScreen(
                 }
             }
 
+            val composerGlassFill = remember(glass.isDark) {
+                if (glass.isDark) {
+                    Brush.verticalGradient(listOf(Color(0x3DFFFFFF), Color(0x24FFFFFF)))
+                } else {
+                    Brush.verticalGradient(listOf(Color(0xD8FFFFFF), Color(0xAEFFFFFF)))
+                }
+            }
+            val composerGlassBorder = remember(glass.isDark) {
+                Brush.linearGradient(
+                    if (glass.isDark) {
+                        listOf(Color(0x9EFFFFFF), Color(0x47FFFFFF), Color(0x80E0F2FE))
+                    } else {
+                        listOf(Color.White, Color(0xB3A5C0DF), Color.White)
+                    }
+                )
+            }
+            val composerPrimaryInk = if (glass.isDark) Color(0xFFF8FAFC) else Color(0xFF0F1A2A)
+            val composerMutedInk = if (glass.isDark) Color(0xFFE2E8F0) else Color(0xFF475971)
+            val composerOrbFill = remember(glass.isDark) {
+                if (glass.isDark) {
+                    Brush.verticalGradient(listOf(Color(0x52FFFFFF), Color(0x30FFFFFF)))
+                } else {
+                    Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xD0F0F6FF)))
+                }
+            }
+
             if (isRecording) {
-                // Live Voice Recording Bar
+                // Live Voice Recording Bar (soft white transparent glass)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .shadow(
+                            elevation = if (glass.isDark) 14.dp else 10.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x1F1D4E89),
+                            spotColor = if (glass.isDark) Color(0x4DFFFFFF) else Color(0x1A1D4E89)
+                        )
                         .clip(RoundedCornerShape(28.dp))
-                        .background(glass.glassFillStrong)
+                        .background(if (glass.isDark) Color(0x66121C2E) else Color(0x66FFFFFF))
+                        .background(composerGlassFill)
                         .border(
-                            width = 1.dp,
-                            color = glass.danger.copy(alpha = 0.45f),
+                            width = 1.2.dp,
+                            color = glass.danger.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(28.dp)
                         )
                         .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -717,7 +782,7 @@ fun ConversationScreen(
                     Text(
                         text = "Recording ${formatDurationSeconds(recordingDurationMs)}",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = composerPrimaryInk,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
@@ -728,31 +793,41 @@ fun ConversationScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
+                                .background(composerOrbFill)
+                                .border(1.1.dp, Color.White.copy(alpha = if (glass.isDark) 0.72f else 0.95f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Stop,
                                 contentDescription = "Stop and save voice message",
-                                tint = Color.White,
+                                tint = glass.danger,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
                     }
                 }
             } else {
-                // Standard Composer: Camera | Attach | Emoji | Text | Mic / Send
+                // Standard Composer: Camera | Attach | Emoji | Text | Schedule | Send / Mic
+                // Soft white transparent glass bar spanning the full input-to-send interface
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(glass.glassFillStrong)
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom)),
-                            shape = RoundedCornerShape(28.dp)
+                        .shadow(
+                            elevation = if (glass.isDark) 16.dp else 12.dp,
+                            shape = RoundedCornerShape(30.dp),
+                            ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x221D4E89),
+                            spotColor = if (glass.isDark) Color(0x4DFFFFFF) else Color(0x1C1D4E89)
                         )
-                        .padding(start = 2.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(if (glass.isDark) Color(0x5A121C2E) else Color(0x59FFFFFF))
+                        .background(composerGlassFill)
+                        .border(
+                            width = 1.2.dp,
+                            brush = composerGlassBorder,
+                            shape = RoundedCornerShape(30.dp)
+                        )
+                        .padding(start = 2.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                        .testTag("conversation_composer_glass"),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     IconButton(
@@ -762,7 +837,7 @@ fun ConversationScreen(
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
                             contentDescription = "Open camera",
-                            tint = glass.mutedInk,
+                            tint = composerMutedInk,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -777,7 +852,7 @@ fun ConversationScreen(
                         Icon(
                             imageVector = Icons.Outlined.AttachFile,
                             contentDescription = "Share media, contact, or location",
-                            tint = if (showAttachmentSheet) MaterialTheme.colorScheme.primary else glass.mutedInk,
+                            tint = if (showAttachmentSheet) MaterialTheme.colorScheme.primary else composerMutedInk,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -789,7 +864,7 @@ fun ConversationScreen(
                         Icon(
                             imageVector = Icons.Outlined.Mood,
                             contentDescription = "Open emoji picker",
-                            tint = if (showEmojiPicker) MaterialTheme.colorScheme.primary else glass.mutedInk,
+                            tint = if (showEmojiPicker) MaterialTheme.colorScheme.primary else composerMutedInk,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -803,7 +878,7 @@ fun ConversationScreen(
                             Text(
                                 text = if (permissions.isDefaultSmsApp) "Message" else "Set as default",
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = glass.mutedInk,
+                                color = composerMutedInk,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -813,7 +888,7 @@ fun ConversationScreen(
                             onValueChange = { composerText = it },
                             maxLines = 5,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = composerPrimaryInk
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier
@@ -825,52 +900,103 @@ fun ConversationScreen(
                     val hasContent = composerText.isNotBlank() || pendingMediaMeta != null
                     if (hasContent) {
                         val canSend = permissions.isDefaultSmsApp
+                        val sendInteraction = remember { MutableInteractionSource() }
+                        val openSchedule = {
+                            if (composerText.isBlank()) {
+                                viewModel.emitMessage("Enter a message to schedule.")
+                            } else {
+                                showEmojiPicker = false
+                                showScheduleDialog = true
+                            }
+                        }
+
+                        // Compact Schedule button beside Send for easy discovery
                         IconButton(
-                            onClick = {
-                                val media = pendingMediaMeta?.uri
-                                if (media != null) {
-                                    val intent = viewModel.createMmsHandoffIntent(
-                                        listOf(address),
-                                        composerText.trim(),
-                                        media
-                                    )
-                                    runCatching {
-                                        context.startActivity(Intent.createChooser(intent, "Send attachment"))
-                                        pendingMediaMeta = null
-                                        composerText = ""
-                                    }.onFailure {
-                                        viewModel.emitMessage("Sharing this attachment is not supported on this device/carrier setup.")
-                                    }
-                                } else {
-                                    val body = composerText.trim()
-                                    viewModel.sendSms(address, body, selectedSimId) { res ->
-                                        if (res.isSuccess) composerText = ""
-                                    }
-                                }
-                            },
-                            enabled = canSend,
-                            modifier = Modifier.testTag("conversation_send_button")
+                            onClick = openSchedule,
+                            modifier = Modifier.testTag("conversation_schedule_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = "Schedule message",
+                                tint = if (glass.isDark) Color(0xFFF8FAFC) else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        // Soft white transparent glass Send orb (tap to send, long-press to schedule)
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .combinedClickable(
+                                    enabled = canSend,
+                                    role = Role.Button,
+                                    interactionSource = sendInteraction,
+                                    indication = ripple(bounded = false, radius = 24.dp),
+                                    onClickLabel = "Send SMS",
+                                    onLongClickLabel = "Schedule message",
+                                    onClick = {
+                                        val media = pendingMediaMeta?.uri
+                                        if (media != null) {
+                                            val intent = viewModel.createMmsHandoffIntent(
+                                                listOf(address),
+                                                composerText.trim(),
+                                                media
+                                            )
+                                            runCatching {
+                                                context.startActivity(Intent.createChooser(intent, "Send attachment"))
+                                                pendingMediaMeta = null
+                                                composerText = ""
+                                            }.onFailure {
+                                                viewModel.emitMessage("Sharing this attachment is not supported on this device/carrier setup.")
+                                            }
+                                        } else {
+                                            val body = composerText.trim()
+                                            viewModel.sendSms(address, body, selectedSimId) { res ->
+                                                if (res.isSuccess) composerText = ""
+                                            }
+                                        }
+                                    },
+                                    onLongClick = openSchedule
+                                )
+                                .testTag("conversation_send_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (canSend) MaterialTheme.colorScheme.primary
-                                        else glass.mutedInk.copy(alpha = 0.25f)
+                                        if (canSend) composerOrbFill
+                                        else Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.22f),
+                                                Color.White.copy(alpha = 0.14f)
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        width = 1.2.dp,
+                                        color = Color.White.copy(alpha = if (canSend) (if (glass.isDark) 0.78f else 0.98f) else 0.35f),
+                                        shape = CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = "Send SMS",
-                                    tint = Color.White,
+                                    contentDescription = "Send SMS, hold to schedule",
+                                    tint = if (canSend) {
+                                        if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
+                                    } else {
+                                        composerMutedInk.copy(alpha = 0.6f)
+                                    },
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
                     } else {
-                        // Microphone button for recording voice audio messages
+                        // Microphone button styled as soft white transparent glass orb
                         IconButton(
                             onClick = onMicTap,
                             modifier = Modifier.testTag("conversation_mic_button")
@@ -879,13 +1005,18 @@ fun ConversationScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
+                                    .background(composerOrbFill)
+                                    .border(
+                                        width = 1.2.dp,
+                                        color = Color.White.copy(alpha = if (glass.isDark) 0.74f else 0.96f),
+                                        shape = CircleShape
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Mic,
                                     contentDescription = "Record voice message",
-                                    tint = Color.White,
+                                    tint = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -912,162 +1043,60 @@ fun ConversationScreen(
     }
 
     if (showDetailsSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showDetailsSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ContactAvatar(
-                        displayName = displayName,
-                        photoUri = conversation?.photoUri,
-                        size = 54.dp
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            text = address,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = glass.mutedInk
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                Surface(
-                    onClick = {
-                        showDetailsSheet = false
-                        viewModel.createDialIntent(address)?.let { intent ->
-                            runCatching {
-                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                context.startActivity(intent)
-                            }.onFailure {
-                                viewModel.emitMessage("No phone dialer available.")
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = glass.success.copy(alpha = 0.14f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Call, contentDescription = null, tint = glass.success)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text("Open Phone Dialer", style = MaterialTheme.typography.labelLarge, color = glass.success)
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    onClick = {
-                        viewModel.togglePin(threadKey)
-                        showDetailsSheet = false
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = glass.glassFillSubtle,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = if (conversation?.isPinned == true) "Unpin conversation" else "Pin conversation",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    onClick = {
-                        val currentlySpam = conversation?.isSpam == true
-                        viewModel.setSpam(threadKey, !currentlySpam)
-                        showDetailsSheet = false
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = glass.warning.copy(alpha = 0.12f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = glass.warning)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = if (conversation?.isSpam == true) "Mark as not spam" else "Mark as spam",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = glass.warning
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    onClick = {
-                        if (conversation?.isBlocked == true) {
-                            viewModel.unblockNumber(threadKey)
-                        } else {
-                            viewModel.blockNumber(address, displayName.takeIf { it != address })
-                        }
-                        showDetailsSheet = false
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = glass.danger.copy(alpha = 0.12f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Block, contentDescription = null, tint = glass.danger)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = if (conversation?.isBlocked == true) "Unblock number" else "Block number",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = glass.danger
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    onClick = {
-                        showDetailsSheet = false
-                        showDeleteConversationConfirm = true
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = glass.danger.copy(alpha = 0.12f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("conversation_delete_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = glass.danger)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Delete conversation",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = glass.danger
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
+        val fallbackProfile = remember(displayName, address, conversation) {
+            ContactProfile(
+                contactId = null,
+                displayName = displayName,
+                primaryPhone = address,
+                phoneNumbers = listOf("Number" to address),
+                photoUri = conversation?.photoUri,
+                isSavedContact = displayName != address
+            )
         }
+        ContactProfileGlassDialog(
+            profile = loadedProfile ?: fallbackProfile,
+            isLoading = isLoadingProfile,
+            isPinned = conversation?.isPinned == true,
+            isSpam = conversation?.isSpam == true,
+            isBlocked = conversation?.isBlocked == true,
+            onDismiss = { showDetailsSheet = false },
+            onCall = { number ->
+                showDetailsSheet = false
+                viewModel.createDialIntent(number)?.let { intent ->
+                    runCatching {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(intent)
+                    }.onFailure {
+                        viewModel.emitMessage("No phone dialer available.")
+                    }
+                }
+            },
+            onCopyNumber = { textToCopy ->
+                val cm = ContextCompat.getSystemService(context, ClipboardManager::class.java)
+                cm?.setPrimaryClip(ClipData.newPlainText("Contact info", textToCopy))
+                viewModel.emitMessage("Copied $textToCopy")
+            },
+            onTogglePin = {
+                viewModel.togglePin(threadKey)
+            },
+            onToggleSpam = {
+                val currentlySpam = conversation?.isSpam == true
+                viewModel.setSpam(threadKey, !currentlySpam)
+                showDetailsSheet = false
+            },
+            onToggleBlock = {
+                if (conversation?.isBlocked == true) {
+                    viewModel.unblockNumber(threadKey)
+                } else {
+                    viewModel.blockNumber(address, displayName.takeIf { it != address })
+                }
+                showDetailsSheet = false
+            },
+            onDeleteConversation = {
+                showDetailsSheet = false
+                showDeleteConversationConfirm = true
+            }
+        )
     }
 
     pendingDeleteMessage?.let { msg ->
@@ -1167,6 +1196,33 @@ fun ConversationScreen(
             onDismiss = { showShareContactSheet = false }
         )
     }
+
+    if (showScheduleDialog) {
+        GlassScheduleMessageDialog(
+            recipientLabel = displayName,
+            messagePreview = composerText.trim(),
+            onDismiss = { showScheduleDialog = false },
+            onConfirm = { scheduledAtMillis, requireConfirmation ->
+                val body = composerText.trim()
+                if (body.isBlank()) {
+                    viewModel.emitMessage("Enter a message to schedule.")
+                    return@GlassScheduleMessageDialog
+                }
+                viewModel.scheduleSms(
+                    recipient = address,
+                    body = body,
+                    scheduledAtMillis = scheduledAtMillis,
+                    subscriptionId = selectedSimId,
+                    requireConfirmation = requireConfirmation
+                ) { res ->
+                    if (res.isSuccess) {
+                        composerText = ""
+                        showScheduleDialog = false
+                    }
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1184,7 +1240,9 @@ private fun DateSeparatorPill(label: String) {
             color = glass.mutedInk,
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
+                .background(if (glass.isDark) Color(0x470A1220) else Color.Transparent)
                 .background(glass.glassFillStrong)
+                .border(0.9.dp, glass.borderTop.copy(alpha = 0.72f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 4.dp)
         )
     }
@@ -1227,10 +1285,11 @@ private fun MessageBubble(
             Box(
                 modifier = Modifier
                     .clip(bubbleShape)
+                    .background(if (!isOutgoing && glass.isDark) Color(0x420A1220) else Color.Transparent)
                     .background(if (isOutgoing) glass.outgoingBubble else glass.incomingBubble)
                     .border(
-                        width = 0.8.dp,
-                        color = if (isOutgoing) Color.White.copy(alpha = 0.22f) else glass.borderTop,
+                        width = if (isOutgoing) 0.9.dp else 1.1.dp,
+                        color = if (isOutgoing) Color.White.copy(alpha = 0.28f) else glass.borderTop,
                         shape = bubbleShape
                     )
                     .combinedClickable(

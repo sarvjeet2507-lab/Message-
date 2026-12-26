@@ -36,21 +36,15 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,11 +60,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.example.core.FormatUtils
 import com.example.core.PhoneNumberUtils
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.DefaultSmsBanner
 import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassScheduleMessageDialog
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
@@ -142,12 +136,14 @@ fun NewMessageScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back"
+                        contentDescription = "Back",
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Text(
                     text = "New Message",
                     style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(
@@ -290,6 +286,7 @@ fun NewMessageScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(glass.glassFillStrong)
+                        .border(1.dp, glass.borderTop.copy(alpha = 0.78f), RoundedCornerShape(16.dp))
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -423,89 +420,32 @@ fun NewMessageScreen(
     }
 
     if (showScheduleDialog) {
-        var offsetIndex by remember { mutableIntStateOf(0) }
-        val presets = listOf(
-            "In 15 min" to 15L * 60_000L,
-            "In 1 hour" to 60L * 60_000L,
-            "In 3 hours" to 3L * 60L * 60_000L,
-            "Tomorrow" to 24L * 60L * 60_000L
-        )
-        var targetMillis by remember { mutableLongStateOf(System.currentTimeMillis() + presets[0].second) }
-        var requireConfirmation by remember { mutableStateOf(true) }
-
-        AlertDialog(
-            onDismissRequest = { showScheduleDialog = false },
-            title = { Text("Schedule Local SMS") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Due to Android background & Doze restrictions, scheduled delivery may be slightly delayed and asks for confirmation by default before sending.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glass.mutedInk
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        presets.forEachIndexed { idx, (label, delta) ->
-                            FilterChip(
-                                selected = offsetIndex == idx,
-                                onClick = {
-                                    offsetIndex = idx
-                                    targetMillis = System.currentTimeMillis() + delta
-                                },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Planned: ${FormatUtils.formatScheduledTime(targetMillis)}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Confirm before sending",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Switch(
-                            checked = requireConfirmation,
-                            onCheckedChange = { requireConfirmation = it }
-                        )
-                    }
+        val targetPreview = recipients.firstOrNull()
+            ?: recipientInput.trim().ifBlank { "Select recipient" }
+        GlassScheduleMessageDialog(
+            recipientLabel = targetPreview,
+            messagePreview = messageBody.trim(),
+            onDismiss = { showScheduleDialog = false },
+            onConfirm = { targetMillis, requireConfirmation ->
+                val target = recipients.firstOrNull() ?: recipientInput.trim()
+                if (!PhoneNumberUtils.isValidRecipient(target)) {
+                    viewModel.emitMessage("Add a valid recipient first.")
+                    return@GlassScheduleMessageDialog
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val target = recipients.firstOrNull() ?: recipientInput.trim()
-                        if (!PhoneNumberUtils.isValidRecipient(target)) {
-                            viewModel.emitMessage("Add a valid recipient first.")
-                            return@Button
-                        }
-                        if (messageBody.isBlank()) {
-                            viewModel.emitMessage("Enter a message to schedule.")
-                            return@Button
-                        }
-                        viewModel.scheduleSms(
-                            recipient = target,
-                            body = messageBody.trim(),
-                            scheduledAtMillis = targetMillis,
-                            requireConfirmation = requireConfirmation
-                        ) { res ->
-                            if (res.isSuccess) {
-                                showScheduleDialog = false
-                                onBack()
-                            }
-                        }
-                    }
-                ) {
-                    Text("Save Schedule")
+                if (messageBody.isBlank()) {
+                    viewModel.emitMessage("Enter a message to schedule.")
+                    return@GlassScheduleMessageDialog
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showScheduleDialog = false }) {
-                    Text("Cancel")
+                viewModel.scheduleSms(
+                    recipient = target,
+                    body = messageBody.trim(),
+                    scheduledAtMillis = targetMillis,
+                    requireConfirmation = requireConfirmation
+                ) { res ->
+                    if (res.isSuccess) {
+                        showScheduleDialog = false
+                        onBack()
+                    }
                 }
             }
         )

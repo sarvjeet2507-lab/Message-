@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,18 +29,19 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,17 +72,33 @@ fun InboxScreen(
     val query by viewModel.inboxQuery.collectAsStateWithLifecycle()
     val glass = LocalLumiGlass.current
 
-    val filtered = remember(conversations, query) {
-        val visible = conversations.filter { !it.isBlocked }
-        if (query.isBlank()) visible
-        else visible.filter {
+    val incomingOnly = remember(conversations) {
+        conversations
+            .filter { !it.isBlocked && it.hasIncomingMessage }
+            .map { conv ->
+                conv.copy(
+                    lastMessagePreview = conv.lastIncomingPreview,
+                    lastTimestamp = conv.lastIncomingTimestamp,
+                    isMmsLast = conv.isMmsLastIncoming,
+                    isLastOutgoing = false
+                )
+            }
+            .sortedWith(
+                compareByDescending<com.example.data.model.Conversation> { it.isPinned }
+                    .thenByDescending { it.lastTimestamp }
+            )
+    }
+
+    val filtered = remember(incomingOnly, query) {
+        if (query.isBlank()) incomingOnly
+        else incomingOnly.filter {
             it.displayName.contains(query, ignoreCase = true) ||
                 it.address.contains(query, ignoreCase = true) ||
                 it.lastMessagePreview.contains(query, ignoreCase = true)
         }
     }
 
-    val spamCount = remember(conversations) { conversations.count { it.isSpam && !it.isBlocked } }
+    val spamCount = remember(incomingOnly) { incomingOnly.count { it.isSpam } }
     val pinned = remember(filtered) { filtered.filter { it.isPinned && !it.isSpam } }
     val regular = remember(filtered) { filtered.filter { !it.isPinned && !it.isSpam } }
 
@@ -114,9 +134,10 @@ fun InboxScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(glass.glassFillStrong),
+                                .background(glass.glassFillStrong)
+                                .border(1.dp, glass.borderTop.copy(alpha = 0.85f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -254,7 +275,7 @@ fun InboxScreen(
                 if (regular.isNotEmpty()) {
                     item(key = "recent_header") {
                         Text(
-                            text = "MESSAGES",
+                            text = "INCOMING",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = glass.mutedInk,
                             modifier = Modifier.padding(start = 6.dp, top = 6.dp)
@@ -271,31 +292,60 @@ fun InboxScreen(
             }
         }
 
-        // Floating New Message FAB positioned cleanly above the floating Liquid Glass dock
-        FloatingActionButton(
-            onClick = onComposeNew,
-            shape = RoundedCornerShape(22.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 8.dp),
+        // Soft white transparent dynamic glass New Message floating button
+        val fabFill = remember(glass.isDark) {
+            if (glass.isDark) {
+                Brush.verticalGradient(listOf(Color(0x52FFFFFF), Color(0x30FFFFFF)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xBDEDF5FF)))
+            }
+        }
+        val fabBorder = remember(glass.isDark) {
+            Brush.linearGradient(
+                if (glass.isDark) {
+                    listOf(Color(0xCCFFFFFF), Color(0x66B8DBFF), Color(0x99FFFFFF))
+                } else {
+                    listOf(Color.White, Color(0xB39AB8DB), Color.White)
+                }
+            )
+        }
+        val fabInk = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 104.dp)
-                .testTag("inbox_new_message_fab")
+                .height(52.dp)
+                .shadow(
+                    elevation = if (glass.isDark) 16.dp else 12.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x241D4E89),
+                    spotColor = if (glass.isDark) Color(0x4DFFFFFF) else Color(0x221D4E89)
+                )
+                .clip(RoundedCornerShape(22.dp))
+                .background(if (glass.isDark) Color(0x520A1220) else Color.Transparent)
+                .background(fabFill)
+                .border(1.3.dp, fabBorder, RoundedCornerShape(22.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(),
+                    onClick = onComposeNew
+                )
+                .padding(horizontal = 18.dp)
+                .testTag("inbox_new_message_fab"),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Rounded.Edit,
                     contentDescription = stringResource(R.string.new_message),
+                    tint = fabInk,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "New",
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = fabInk
                 )
             }
         }

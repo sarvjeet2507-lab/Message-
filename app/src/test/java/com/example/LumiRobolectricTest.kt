@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.PhoneNumberUtils
@@ -306,5 +307,101 @@ class LumiRobolectricTest {
         composeRule.onNodeWithTag("attach_contact_option").assertIsDisplayed()
         composeRule.onNodeWithTag("attach_location_option").assertIsDisplayed()
         composeRule.onNodeWithTag("attach_camera_option").assertIsDisplayed()
+    }
+
+    @Test
+    fun `conversation model separates incoming-only fields from outgoing messages`() {
+        val conv = com.example.data.model.Conversation(
+            threadKey = "9876543210",
+            address = "+91 98765 43210",
+            displayName = "Riya",
+            lastMessagePreview = "My outgoing reply",
+            lastTimestamp = 2000L,
+            hasIncomingMessage = true,
+            lastIncomingPreview = "Hey from Riya",
+            lastIncomingTimestamp = 1000L,
+            isLastOutgoing = true
+        )
+        assertTrue(conv.hasIncomingMessage)
+        assertEquals("Hey from Riya", conv.lastIncomingPreview)
+        assertEquals(1000L, conv.lastIncomingTimestamp)
+        assertTrue(conv.isLastOutgoing)
+    }
+
+    @Test
+    fun `contact profile glass dialog renders name phone and birthday in dark mode`() {
+        val profile = com.example.data.model.ContactProfile(
+            contactId = "1",
+            displayName = "Riya Sharma",
+            primaryPhone = "+91 98765 43210",
+            phoneNumbers = listOf("Mobile" to "+91 98765 43210"),
+            birthday = "14 Feb 1998",
+            isSavedContact = true
+        )
+        composeRule.setContent {
+            LumiTheme(themeMode = ThemeMode.DARK) {
+                com.example.ui.components.ContactProfileGlassDialog(
+                    profile = profile,
+                    isLoading = false,
+                    isPinned = false,
+                    isSpam = false,
+                    isBlocked = false,
+                    onDismiss = {},
+                    onCall = {},
+                    onCopyNumber = {},
+                    onTogglePin = {},
+                    onToggleSpam = {},
+                    onToggleBlock = {},
+                    onDeleteConversation = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("contact_profile_glass_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Riya Sharma").assertIsDisplayed()
+        composeRule.onNodeWithText("14 Feb 1998").assertIsDisplayed()
+        composeRule.onNodeWithText("Saved Contact").assertIsDisplayed()
+    }
+
+    @Test
+    fun `normalizeKey preserves distinct unknown senders without collapsing to empty string`() {
+        assertEquals("UNKNOWN", PhoneNumberUtils.normalizeKey("Unknown"))
+        assertEquals("VM-HDFCBK", PhoneNumberUtils.normalizeKey("vm-hdfcbk"))
+        assertEquals("???", PhoneNumberUtils.normalizeKey("???"))
+        assertEquals("9876543210", PhoneNumberUtils.normalizeKey("+91 98765 43210"))
+    }
+
+    @Test
+    fun `glass schedule message dialog renders in light and dark modes and confirms schedule`() {
+        var mode by mutableStateOf(ThemeMode.LIGHT)
+        var confirmedMillis: Long? = null
+        var confirmedFlag: Boolean? = null
+
+        composeRule.setContent {
+            LumiTheme(themeMode = mode) {
+                com.example.ui.components.GlassScheduleMessageDialog(
+                    recipientLabel = "Riya Sharma",
+                    messagePreview = "See you at 6 PM!",
+                    onDismiss = {},
+                    onConfirm = { millis, requireConfirm ->
+                        confirmedMillis = millis
+                        confirmedFlag = requireConfirm
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("glass_schedule_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Schedule Message").assertIsDisplayed()
+        composeRule.onNodeWithText("Pick Date").assertIsDisplayed()
+        composeRule.onNodeWithText("Pick Time").assertIsDisplayed()
+
+        mode = ThemeMode.DARK
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("glass_schedule_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("schedule_confirm_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue((confirmedMillis ?: 0L) > 0L)
+        assertEquals(true, confirmedFlag)
     }
 }

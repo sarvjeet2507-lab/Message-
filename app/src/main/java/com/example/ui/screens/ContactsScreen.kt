@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -218,14 +220,16 @@ private fun ContactRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // Chat button (opens SMS conversation)
+            // Chat button (soft white transparent glass circle)
             IconButton(
                 onClick = onChat,
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    containerColor = glass.glassFillStrong,
                     contentColor = MaterialTheme.colorScheme.primary
                 ),
-                modifier = Modifier.testTag("contact_chat_${contact.normalizedKey}")
+                modifier = Modifier
+                    .border(1.dp, glass.borderTop.copy(alpha = 0.78f), CircleShape)
+                    .testTag("contact_chat_${contact.normalizedKey}")
             ) {
                 Icon(
                     imageVector = Icons.Outlined.ChatBubbleOutline,
@@ -233,15 +237,17 @@ private fun ContactRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            // Call button (opens cellular dialer via tel: URI)
+            Spacer(modifier = Modifier.width(6.dp))
+            // Call button (soft white transparent glass circle)
             IconButton(
                 onClick = onCall,
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = glass.success.copy(alpha = 0.12f),
+                    containerColor = glass.glassFillStrong,
                     contentColor = glass.success
                 ),
-                modifier = Modifier.testTag("contact_call_${contact.normalizedKey}")
+                modifier = Modifier
+                    .border(1.dp, glass.borderTop.copy(alpha = 0.78f), CircleShape)
+                    .testTag("contact_call_${contact.normalizedKey}")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Call,

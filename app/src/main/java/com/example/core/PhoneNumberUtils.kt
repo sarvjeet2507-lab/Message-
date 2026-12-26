@@ -17,6 +17,9 @@ object PhoneNumberUtils {
             return trimmed.uppercase(Locale.ROOT).replace(Regex("\\s+"), "")
         }
         val digitsOnly = trimmed.filter { it.isDigit() }
+        if (digitsOnly.isEmpty()) {
+            return trimmed.uppercase(Locale.ROOT).replace(Regex("\\s+"), "")
+        }
         return if (digitsOnly.length > 10) {
             digitsOnly.takeLast(10)
         } else {

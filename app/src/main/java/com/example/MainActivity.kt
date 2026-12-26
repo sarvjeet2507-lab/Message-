@@ -175,7 +175,7 @@ fun LumiAppRoot(
     val currentRoute = navBackStackEntry?.destination?.route
 
     val unreadInboxCount = remember(conversations) {
-        conversations.filter { !it.isBlocked && !it.isSpam }.sumOf { it.unreadCount }
+        conversations.filter { !it.isBlocked && !it.isSpam && it.hasIncomingMessage }.sumOf { it.unreadCount }
     }
 
     val selectedTab = remember(currentRoute) {
