@@ -69,13 +69,15 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 }
 
                 if (!blocked && settings.notificationsEnabled) {
-                    val displayName = contacts
-                        .firstOrNull { it.normalizedKey == threadKey }
-                        ?.displayName ?: sender
+                    val matchedContact = contacts.firstOrNull { it.normalizedKey == threadKey }
+                    val displayName = matchedContact?.displayName ?: sender
                     NotificationHelper.showIncomingSmsNotification(
                         context = context,
-                        sender = displayName,
+                        address = sender,
+                        senderDisplayName = displayName,
                         body = fullBody,
+                        timestamp = timestamp,
+                        photoUri = matchedContact?.photoUri,
                         hidePreview = settings.hideNotificationPreviews,
                         enableVibration = settings.vibrationEnabled,
                         isSpam = spamResult?.isSuspicious == true

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.PhoneNumberUtils
@@ -403,5 +404,21 @@ class LumiRobolectricTest {
         composeRule.waitForIdle()
         assertTrue((confirmedMillis ?: 0L) > 0L)
         assertEquals(true, confirmedFlag)
+    }
+
+    @Test
+    fun `lumi brand mark supports original and phone default icon modes`() {
+        var usePhoneDefault by mutableStateOf(false)
+        composeRule.setContent {
+            LumiTheme(themeMode = ThemeMode.LIGHT) {
+                com.example.ui.components.LumiBrandMark(
+                    size = 38.dp,
+                    usePhoneDefaultIcon = usePhoneDefault
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        usePhoneDefault = true
+        composeRule.waitForIdle()
     }
 }

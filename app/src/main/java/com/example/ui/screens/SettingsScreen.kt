@@ -67,14 +67,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.sms.NotificationHelper
 import com.example.data.model.ThemeMode
 import com.example.ui.components.GlassCard
+import com.example.ui.components.LumiBrandMark
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
@@ -556,10 +559,55 @@ fun SettingsScreen(
                                         }
                                     }
                                 }
+
+                                item(key = "cat_header_icon") {
+                                    SectionLabel("APP HEADER ICON")
+                                    GlassCard(
+                                        shape = RoundedCornerShape(24.dp),
+                                        padding = PaddingValues(16.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                LumiBrandMark(
+                                                    size = 38.dp,
+                                                    usePhoneDefaultIcon = settings.usePhoneDefaultHeaderIcon
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = "Use phone default SMS icon",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "Show your phone's default messaging app icon next to Messages",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = glass.mutedInk
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Switch(
+                                                checked = settings.usePhoneDefaultHeaderIcon,
+                                                onCheckedChange = viewModel::setUsePhoneDefaultHeaderIcon,
+                                                modifier = Modifier.testTag("settings_phone_default_icon_toggle")
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             SettingsCategory.NOTIFICATIONS -> {
                                 item(key = "cat_notifs") {
+                                    val context = LocalContext.current
                                     SectionLabel("ALERT PREFERENCES")
                                     GlassCard(
                                         shape = RoundedCornerShape(24.dp),
@@ -591,10 +639,27 @@ fun SettingsScreen(
                                                 icon = Icons.Rounded.Lock,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 title = "Hide message previews",
-                                                subtitle = "Keep SMS text hidden on lock screen notifications",
+                                                subtitle = "Show a clean \"New message\" card on lock screen",
                                                 checked = settings.hideNotificationPreviews,
                                                 onCheckedChange = viewModel::setHideNotificationPreviews,
                                                 testTag = "settings_hide_preview_toggle"
+                                            )
+                                            GlassDivider()
+                                            SettingsNavRow(
+                                                icon = Icons.Rounded.Notifications,
+                                                tint = glass.success,
+                                                title = "Lock screen & banner settings",
+                                                subtitle = "Configure pop-up banners, sound, badges & lock screen display",
+                                                onClick = {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            NotificationHelper.createAppNotificationSettingsIntent(context)
+                                                        )
+                                                    }.onFailure {
+                                                        viewModel.emitMessage("Unable to open system notification settings.")
+                                                    }
+                                                },
+                                                testTag = "settings_system_notifications_row"
                                             )
                                         }
                                     }

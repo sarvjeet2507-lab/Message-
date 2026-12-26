@@ -46,7 +46,8 @@ class AdaptiveRefreshRateController(context: Context) {
     private val displayManager = ContextCompat.getSystemService(appContext, DisplayManager::class.java)
     private val powerManager = ContextCompat.getSystemService(appContext, PowerManager::class.java)
 
-    private val _status = MutableStateFlow(readDisplayCapabilities())
+    private var cachedCapabilities: DisplayOptimizationStatus = readDisplayCapabilities()
+    private val _status = MutableStateFlow(cachedCapabilities)
     val status: StateFlow<DisplayOptimizationStatus> = _status.asStateFlow()
 
     private var thermalListener: Any? = null
@@ -56,11 +57,15 @@ class AdaptiveRefreshRateController(context: Context) {
     private var thermalGuardEnabled: Boolean = true
     private var lastAppliedModeId: Int = -1
     private var lastAppliedRate: Float = -1f
+    private var lastBatterySaverActive: Boolean = false
+    private var lastWarmActive: Boolean = false
 
     fun startMonitoring(onStateChanged: () -> Unit) {
+        cachedCapabilities = readDisplayCapabilities()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && thermalListener == null) {
             val listener = PowerManager.OnThermalStatusChangedListener { level ->
                 currentThermalStatus = level
+                cachedCapabilities = readDisplayCapabilities()
                 updateStatusSnapshot()
                 onStateChanged()
             }
@@ -80,20 +85,27 @@ class AdaptiveRefreshRateController(context: Context) {
     }
 
     fun setPolicies(adaptiveRefresh: Boolean, thermalBatteryGuard: Boolean, activity: Activity?) {
+        if (adaptiveEnabled == adaptiveRefresh && thermalGuardEnabled == thermalBatteryGuard && lastAppliedRate > 0f) {
+            return
+        }
         adaptiveEnabled = adaptiveRefresh
         thermalGuardEnabled = thermalBatteryGuard
-        applyToWindow(activity, activeDemand)
+        applyToWindow(activity, activeDemand, force = true)
     }
 
     fun setDemand(activity: Activity?, demand: RefreshDemand) {
+        if (demand == activeDemand && lastAppliedRate > 0f) return
         activeDemand = demand
         applyToWindow(activity, demand)
     }
 
-    fun applyToWindow(activity: Activity?, demand: RefreshDemand = activeDemand) {
+    fun applyToWindow(
+        activity: Activity?,
+        demand: RefreshDemand = activeDemand,
+        force: Boolean = false
+    ) {
         val window: Window = activity?.window ?: return
-        val display = getDefaultDisplay() ?: return
-        val caps = readDisplayCapabilities()
+        val caps = cachedCapabilities
 
         val batterySaver = powerManager?.isPowerSaveMode == true
         val warm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -108,13 +120,22 @@ class AdaptiveRefreshRateController(context: Context) {
             ecoCapActive = ecoCapActive
         )
 
-        val params = window.attributes
-        val modeId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        if (!force &&
+            targetHz == lastAppliedRate &&
+            batterySaver == lastBatterySaverActive &&
+            warm == lastWarmActive
+        ) {
+            return
+        }
+
+        val display = getDefaultDisplay()
+        val modeId = if (display != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             selectClosestDisplayModeId(display, targetHz)
         } else {
             0
         }
         if (modeId != lastAppliedModeId || targetHz != lastAppliedRate) {
+            val params = window.attributes
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 params.preferredDisplayModeId = modeId
             }
@@ -127,23 +148,33 @@ class AdaptiveRefreshRateController(context: Context) {
             window.decorView.keepScreenOn = false
         }
 
-        _status.value = caps.copy(
+        val next = caps.copy(
             currentTargetHz = targetHz,
             isBatterySaverActive = batterySaver,
             isThermalThrottling = warm
         )
+        if (next != _status.value) {
+            lastBatterySaverActive = batterySaver
+            lastWarmActive = warm
+            _status.value = next
+        }
     }
 
     private fun updateStatusSnapshot() {
-        val caps = readDisplayCapabilities()
+        val caps = cachedCapabilities
         val batterySaver = powerManager?.isPowerSaveMode == true
         val warm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
-        _status.value = caps.copy(
+        val next = caps.copy(
             currentTargetHz = if (lastAppliedRate > 0f) lastAppliedRate else caps.currentTargetHz,
             isBatterySaverActive = batterySaver,
             isThermalThrottling = warm
         )
+        if (next != _status.value) {
+            lastBatterySaverActive = batterySaver
+            lastWarmActive = warm
+            _status.value = next
+        }
     }
 
     private fun getDefaultDisplay(): Display? = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)

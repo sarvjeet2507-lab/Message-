@@ -62,21 +62,26 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SpamFolderScreen
 import com.example.ui.theme.LumiTheme
 import com.example.ui.viewmodel.LumiViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
 
     private val idleHandler = Handler(Looper.getMainLooper())
+    private var idleDropScheduled = false
     private val enterIdleRunnable = Runnable {
+        idleDropScheduled = false
         val app = application as? LumiApplication ?: return@Runnable
         app.container.refreshController.setDemand(this, RefreshDemand.IDLE)
     }
+
+    private val pendingDeepLinkAddress = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val app = application as LumiApplication
-        val initialDeepLinkAddress = extractTargetAddress(intent)
+        pendingDeepLinkAddress.value = extractTargetAddress(intent)
         app.container.refreshController.applyToWindow(this, RefreshDemand.INTERACTIVE)
         scheduleIdleDrop()
 
@@ -85,6 +90,7 @@ class MainActivity : ComponentActivity() {
                 factory = LumiViewModel.Factory(app.container, applicationContext)
             )
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val deepLinkAddress by pendingDeepLinkAddress.collectAsStateWithLifecycle()
 
             // Push live user power/display settings into the hardware refresh governor.
             LaunchedEffect(settings.adaptiveRefreshEnabled, settings.ecoThermalGuardEnabled) {
@@ -98,9 +104,18 @@ class MainActivity : ComponentActivity() {
             LumiTheme(themeMode = settings.themeMode) {
                 LumiAppRoot(
                     viewModel = viewModel,
-                    initialDeepLinkAddress = initialDeepLinkAddress
+                    initialDeepLinkAddress = deepLinkAddress,
+                    onDeepLinkConsumed = { pendingDeepLinkAddress.value = null }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractTargetAddress(intent)?.let { target ->
+            pendingDeepLinkAddress.value = target
         }
     }
 
@@ -116,7 +131,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        idleHandler.removeCallbacks(enterIdleRunnable)
+        cancelIdleDrop()
         val app = application as? LumiApplication ?: return
         app.container.refreshController.setDemand(this, RefreshDemand.IDLE)
         app.container.refreshController.stopMonitoring()
@@ -126,8 +141,12 @@ class MainActivity : ComponentActivity() {
         val app = application as? LumiApplication
         if (app != null && ev != null) {
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    idleHandler.removeCallbacks(enterIdleRunnable)
+                MotionEvent.ACTION_DOWN -> {
+                    cancelIdleDrop()
+                    app.container.refreshController.setDemand(this, RefreshDemand.HIGH_MOTION)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (idleDropScheduled) cancelIdleDrop()
                     app.container.refreshController.setDemand(this, RefreshDemand.HIGH_MOTION)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -138,8 +157,16 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    private fun cancelIdleDrop() {
+        if (idleDropScheduled) {
+            idleHandler.removeCallbacks(enterIdleRunnable)
+            idleDropScheduled = false
+        }
+    }
+
     private fun scheduleIdleDrop() {
         idleHandler.removeCallbacks(enterIdleRunnable)
+        idleDropScheduled = true
         idleHandler.postDelayed(enterIdleRunnable, IDLE_REFRESH_DELAY_MS)
     }
 
@@ -156,14 +183,15 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val IDLE_REFRESH_DELAY_MS = 1600L
+        private const val IDLE_REFRESH_DELAY_MS = 2200L
     }
 }
 
 @Composable
 fun LumiAppRoot(
     viewModel: LumiViewModel,
-    initialDeepLinkAddress: String? = null
+    initialDeepLinkAddress: String? = null,
+    onDeepLinkConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -240,7 +268,10 @@ fun LumiAppRoot(
     // Deep link handling (notification tap or sms:/smsto: intent)
     LaunchedEffect(initialDeepLinkAddress) {
         if (!initialDeepLinkAddress.isNullOrBlank()) {
-            navController.navigate(Routes.conversation(initialDeepLinkAddress))
+            navController.navigate(Routes.conversation(initialDeepLinkAddress)) {
+                launchSingleTop = true
+            }
+            onDeepLinkConsumed()
         }
     }
 

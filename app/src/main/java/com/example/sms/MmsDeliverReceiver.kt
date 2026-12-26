@@ -28,8 +28,11 @@ class MmsDeliverReceiver : BroadcastReceiver() {
                 if (settings.notificationsEnabled) {
                     NotificationHelper.showIncomingSmsNotification(
                         context = context,
-                        sender = "MMS Message",
+                        address = "",
+                        senderDisplayName = "MMS Message",
                         body = "New multimedia message received. Open Messages to view.",
+                        timestamp = System.currentTimeMillis(),
+                        photoUri = null,
                         hidePreview = settings.hideNotificationPreviews,
                         enableVibration = settings.vibrationEnabled,
                         isSpam = false

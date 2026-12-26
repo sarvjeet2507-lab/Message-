@@ -29,6 +29,7 @@ class LumiPreferences(private val context: Context) {
         val ADAPTIVE_REFRESH_ENABLED = booleanPreferencesKey("adaptive_refresh_enabled")
         val ECO_THERMAL_GUARD_ENABLED = booleanPreferencesKey("eco_thermal_guard_enabled")
         val HAS_COMPLETED_INITIAL_SMS_SYNC = booleanPreferencesKey("has_completed_initial_sms_sync")
+        val USE_PHONE_DEFAULT_HEADER_ICON = booleanPreferencesKey("use_phone_default_header_icon")
     }
 
     val settings: Flow<LumiSettings> = context.lumiDataStore.data.map { prefs ->
@@ -45,7 +46,8 @@ class LumiPreferences(private val context: Context) {
             userDeclinedDefaultSms = prefs[Keys.USER_DECLINED_DEFAULT_SMS] ?: false,
             adaptiveRefreshEnabled = prefs[Keys.ADAPTIVE_REFRESH_ENABLED] ?: true,
             ecoThermalGuardEnabled = prefs[Keys.ECO_THERMAL_GUARD_ENABLED] ?: true,
-            hasCompletedInitialSmsSync = prefs[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] ?: false
+            hasCompletedInitialSmsSync = prefs[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] ?: false,
+            usePhoneDefaultHeaderIcon = prefs[Keys.USE_PHONE_DEFAULT_HEADER_ICON] ?: false
         )
     }
 
@@ -90,5 +92,9 @@ class LumiPreferences(private val context: Context) {
 
     suspend fun markInitialSmsSyncCompleted(completed: Boolean = true) {
         context.lumiDataStore.edit { it[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] = completed }
+    }
+
+    suspend fun setUsePhoneDefaultHeaderIcon(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.USE_PHONE_DEFAULT_HEADER_ICON] = enabled }
     }
 }

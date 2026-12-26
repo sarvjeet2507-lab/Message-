@@ -49,6 +49,14 @@
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="video/*" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="sms" />
+        </intent>
     </queries>
 
     <application
@@ -150,6 +158,11 @@
         <!-- Local scheduled SMS confirmation receiver -->
         <receiver
             android:name=".sms.ScheduledSmsReceiver"
+            android:exported="false" />
+
+        <!-- Local lock screen / home screen notification actions (Reply & Mark as read) -->
+        <receiver
+            android:name=".sms.NotificationActionReceiver"
             android:exported="false" />
 
     </application>

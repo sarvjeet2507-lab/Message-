@@ -254,6 +254,7 @@ class LumiViewModel(
 
     fun markThreadRead(address: String) {
         viewModelScope.launch {
+            NotificationHelper.cancelThreadNotification(appContext, address)
             container.messageRepository.markConversationRead(
                 threadKey = PhoneNumberUtils.normalizeKey(address),
                 address = address
@@ -461,6 +462,10 @@ class LumiViewModel(
 
     fun setEcoThermalGuardEnabled(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setEcoThermalGuardEnabled(enabled) }
+    }
+
+    fun setUsePhoneDefaultHeaderIcon(enabled: Boolean) {
+        viewModelScope.launch { container.preferences.setUsePhoneDefaultHeaderIcon(enabled) }
     }
 
     companion object {

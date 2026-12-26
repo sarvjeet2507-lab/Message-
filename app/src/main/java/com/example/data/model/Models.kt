@@ -124,7 +124,8 @@ data class LumiSettings(
     val userDeclinedDefaultSms: Boolean = false,
     val adaptiveRefreshEnabled: Boolean = true,
     val ecoThermalGuardEnabled: Boolean = true,
-    val hasCompletedInitialSmsSync: Boolean = false
+    val hasCompletedInitialSmsSync: Boolean = false,
+    val usePhoneDefaultHeaderIcon: Boolean = false
 )
 
 sealed interface LoadResult<out T> {

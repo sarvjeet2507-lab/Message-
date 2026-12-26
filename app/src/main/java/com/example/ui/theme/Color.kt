@@ -8,18 +8,18 @@ val LumiAzureDark = Color(0xFF7CB8FF)
 val LumiCyanHighlight = Color(0xFF56CCF2)
 val LumiDeepBlue = Color(0xFF0E4FB5)
 
-// Light Mode Porcelain & Soft White Transparent Glass
-val LumiLightBg = Color(0xFFECF3FC)
-val LumiLightSurface = Color(0xFFF7FAFF)
-val LumiLightInk = Color(0xFF0F1A2A)
-val LumiLightInkMuted = Color(0xFF42556E)
-val LumiLightGlassFill = Color(0x9CFFFFFF)        // 61% soft white transparent glass
-val LumiLightGlassFillStrong = Color(0xC2FFFFFF)  // 76% frosted white for dock, search & headers
-val LumiLightGlassFillSubtle = Color(0x73FFFFFF)  // 45% airy white for nested chips/rows
+// Light Mode Porcelain & Soft White Transparent Blurred Glass
+val LumiLightBg = Color(0xFFF0F5FC)
+val LumiLightSurface = Color(0xFFF8FBFF)
+val LumiLightInk = Color(0xFF0B1424)
+val LumiLightInkMuted = Color(0xFF394C66)
+val LumiLightGlassFill = Color(0xADFFFFFF)        // Soft white transparent blurred glass
+val LumiLightGlassFillStrong = Color(0xCEFFFFFF)  // Airy frosted white for headers, search & dialogs
+val LumiLightGlassFillSubtle = Color(0x8AFFFFFF)  // Delicate translucent white for nested chips/rows
 val LumiLightGlassBorderTop = Color(0xFFFFFFFF)
-val LumiLightGlassBorderBottom = Color(0x998EAED6)
+val LumiLightGlassBorderBottom = Color(0x9995B4DA)
 val LumiLightOutgoingBubble = Color(0xFF1D6CE5)
-val LumiLightIncomingBubble = Color(0xBEFFFFFF)
+val LumiLightIncomingBubble = Color(0xCCFFFFFF)
 
 // Dark Mode Obsidian Aurora & Soft White Transparent Glass (high-contrast legible typography)
 val LumiDarkBg = Color(0xFF070C17)

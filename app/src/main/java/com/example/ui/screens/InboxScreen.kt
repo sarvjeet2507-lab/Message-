@@ -69,6 +69,7 @@ fun InboxScreen(
 ) {
     val conversations by viewModel.allConversations.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val query by viewModel.inboxQuery.collectAsStateWithLifecycle()
     val glass = LocalLumiGlass.current
 
@@ -120,7 +121,10 @@ fun InboxScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LumiBrandMark(size = 38.dp)
+                        LumiBrandMark(
+                            size = 38.dp,
+                            usePhoneDefaultIcon = settings.usePhoneDefaultHeaderIcon
+                        )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = stringResource(R.string.app_name),
