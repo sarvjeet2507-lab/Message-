@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ConversationMetaEntity::class,
         BlockedNumberEntity::class,
         CachedMessageEntity::class,
-        ScheduledSmsEntity::class
+        ScheduledSmsEntity::class,
+        DeletedMessageTombstoneEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class LumiDatabase : RoomDatabase() {
@@ -32,6 +33,14 @@ abstract class LumiDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `deleted_message_tombstones` (`dedupKey` TEXT NOT NULL, `deletedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`dedupKey`))"
+                )
+            }
+        }
+
         fun getInstance(context: Context): LumiDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -39,7 +48,7 @@ abstract class LumiDatabase : RoomDatabase() {
                     LumiDatabase::class.java,
                     "lumi_messages.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

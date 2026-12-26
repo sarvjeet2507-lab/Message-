@@ -104,6 +104,7 @@ import com.example.core.FormatUtils
 import com.example.data.model.AppTab
 import com.example.ui.theme.AvatarPalette
 import com.example.ui.theme.LocalLumiGlass
+import com.example.ui.theme.LocalLumiWallpaper
 import com.example.ui.theme.LumiCyanHighlight
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -121,44 +122,36 @@ fun LiquidBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalLumiGlass.current
-    val bgRes = if (glass.isDark) R.drawable.img_glass_bg_dark else R.drawable.img_glass_bg_light
-    val previewPainter = if (LocalInspectionMode.current) painterResource(bgRes) else null
+    val wallpaper = LocalLumiWallpaper.current
+    val customRes = wallpaper.resolveDrawableRes()
+    val isPureUltraDark = glass.isDark && customRes == null
+    val bgRes = customRes ?: if (glass.isDark) null else R.drawable.img_glass_bg_light
+    val previewPainter = if (LocalInspectionMode.current && bgRes != null) painterResource(bgRes) else null
 
-    val infiniteTransition = rememberInfiniteTransition(label = "dynamic_glass_aurora")
-    // Hold State<Float> without delegation so orb drift updates only GPU graphicsLayer (zero recompositions)
-    val driftOneState = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "orb_drift_one"
-    )
-    val driftTwoState = infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "orb_drift_two"
-    )
-
-    val veilBrush = remember(glass.isDark) {
-        Brush.verticalGradient(
-            colors = if (glass.isDark) {
-                listOf(Color(0x2E070D1A), Color(0x260D1930), Color(0x47060B15))
-            } else {
+    val veilBrush = remember(glass.isDark, customRes != null) {
+        when {
+            isPureUltraDark -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
+            glass.isDark -> Brush.verticalGradient(
+                listOf(Color(0x70000000), Color(0x52000000), Color(0x88000000))
+            )
+            customRes != null -> Brush.verticalGradient(
+                listOf(Color(0x47FFFFFF), Color(0x2EF5FAFF), Color(0x5CFFFFFF))
+            )
+            else -> Brush.verticalGradient(
                 listOf(Color(0x52FFFFFF), Color(0x30ECF5FF), Color(0x5CF6FAFF))
-            }
-        )
+            )
+        }
     }
 
-    val blurModifier = remember(glass.isDark) {
+    val blurModifier = remember(glass.isDark, customRes != null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radius = when {
+                glass.isDark && customRes != null -> 22.dp
+                customRes != null -> 26.dp
+                else -> 34.dp
+            }
             Modifier.blur(
-                radius = if (glass.isDark) 20.dp else 28.dp,
+                radius = radius,
                 edgeTreatment = BlurredEdgeTreatment.Rectangle
             )
         } else {
@@ -166,71 +159,93 @@ fun LiquidBackdrop(
         }
     }
 
-    val orb1Color = if (glass.isDark) Color(0x3D60A5FA) else Color(0x78FFFFFF)
-    val orb2Color = if (glass.isDark) Color(0x3338BDF8) else Color(0x57BAE6FD)
-    val orb3Color = if (glass.isDark) Color(0x29C084FC) else Color(0x4CDBCAFE)
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (isPureUltraDark) Color.Black else MaterialTheme.colorScheme.background)
     ) {
-        // Static GPU-cached blurred background image: zero per-frame blur cost while scrolling at 1–185 Hz
-        AsyncImage(
-            model = bgRes,
-            contentDescription = null,
-            placeholder = previewPainter,
-            error = previewPainter,
-            contentScale = ContentScale.Crop,
-            alpha = if (glass.isDark) 0.88f else 0.84f,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer()
-                .then(blurModifier)
-        )
-        // Cached pearlescent orbs translated purely on GPU RenderNodes (zero per-frame gradient allocations)
-        DriftingGlowOrb(
-            color = orb1Color,
-            radiusFactor = 0.72f,
-            baseX = 0.18f,
-            baseY = 0.16f,
-            translationProvider = { w, h ->
-                Offset(
-                    x = w * (0.14f * driftOneState.value),
-                    y = h * (0.08f * driftTwoState.value)
-                )
-            }
-        )
-        DriftingGlowOrb(
-            color = orb2Color,
-            radiusFactor = 0.68f,
-            baseX = 0.85f,
-            baseY = 0.44f,
-            translationProvider = { w, h ->
-                Offset(
-                    x = w * (-0.16f * driftTwoState.value),
-                    y = h * (0.10f * driftOneState.value)
-                )
-            }
-        )
-        DriftingGlowOrb(
-            color = orb3Color,
-            radiusFactor = 0.75f,
-            baseX = 0.35f,
-            baseY = 0.82f,
-            translationProvider = { w, h ->
-                Offset(
-                    x = w * (0.22f * driftOneState.value),
-                    y = h * (-0.12f * driftTwoState.value)
-                )
-            }
-        )
-        // Soft white translucent veil cached once per theme for airy frosted depth & crisp readability
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(veilBrush)
-        )
+        if (!isPureUltraDark && bgRes != null) {
+            // Static GPU-cached blurred wallpaper: zero per-frame blur cost while scrolling at 1–185 Hz
+            AsyncImage(
+                model = bgRes,
+                contentDescription = null,
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Crop,
+                alpha = if (glass.isDark) 0.90f else 0.88f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer()
+                    .then(blurModifier)
+            )
+        }
+
+        // Only drift soft pearlescent orbs in default Light Mode (ZERO dots or colors in Ultra-Dark Mode!)
+        if (!glass.isDark && customRes == null) {
+            val infiniteTransition = rememberInfiniteTransition(label = "dynamic_glass_aurora")
+            val driftOneState = infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 14000, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "orb_drift_one"
+            )
+            val driftTwoState = infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 18000, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "orb_drift_two"
+            )
+            DriftingGlowOrb(
+                color = Color(0x78FFFFFF),
+                radiusFactor = 0.72f,
+                baseX = 0.18f,
+                baseY = 0.16f,
+                translationProvider = { w, h ->
+                    Offset(
+                        x = w * (0.14f * driftOneState.value),
+                        y = h * (0.08f * driftTwoState.value)
+                    )
+                }
+            )
+            DriftingGlowOrb(
+                color = Color(0x57BAE6FD),
+                radiusFactor = 0.68f,
+                baseX = 0.85f,
+                baseY = 0.44f,
+                translationProvider = { w, h ->
+                    Offset(
+                        x = w * (-0.16f * driftTwoState.value),
+                        y = h * (0.10f * driftOneState.value)
+                    )
+                }
+            )
+            DriftingGlowOrb(
+                color = Color(0x4CDBCAFE),
+                radiusFactor = 0.75f,
+                baseX = 0.35f,
+                baseY = 0.82f,
+                translationProvider = { w, h ->
+                    Offset(
+                        x = w * (0.22f * driftOneState.value),
+                        y = h * (-0.12f * driftTwoState.value)
+                    )
+                }
+            )
+        }
+
+        if (!isPureUltraDark) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(veilBrush)
+            )
+        }
         content()
     }
 }
@@ -281,40 +296,45 @@ fun GlassCard(
 ) {
     val glass = LocalLumiGlass.current
     val fill = if (strong) glass.glassFillStrong else glass.glassFill
-    val borderBrush = remember(glass.isDark, glass.borderTop, glass.borderBottom) {
+    val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
+    val borderBrush = remember(glass.isDark, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
         Brush.linearGradient(
-            colors = if (glass.isDark) {
-                listOf(glass.borderTop, Color(0x3DFFFFFF), glass.borderBottom)
-            } else {
-                listOf(glass.borderTop, Color(0xCCFFFFFF), glass.borderBottom)
+            colors = when {
+                isPureUltraDark -> listOf(glass.borderTop, Color(0xFF1C1C1C), glass.borderBottom)
+                glass.isDark -> listOf(glass.borderTop, Color(0x28FFFFFF), glass.borderBottom)
+                else -> listOf(glass.borderTop, Color(0xCCFFFFFF), glass.borderBottom)
             }
         )
     }
-    val outerHairlineColor = remember(glass.isDark) {
-        if (glass.isDark) Color(0x22000000) else Color(0x161D4E89)
+    val outerHairlineColor = remember(glass.isDark, glass.hasCustomWallpaper) {
+        when {
+            isPureUltraDark -> Color.Transparent
+            glass.isDark -> Color(0x33000000)
+            else -> Color(0x161D4E89)
+        }
     }
-    val fillBrush = remember(fill, glass.isDark) {
-        val endAlpha = if (glass.isDark) {
-            (fill.alpha - 0.09f).coerceAtLeast(0.11f)
-        } else {
-            (fill.alpha - 0.12f).coerceAtLeast(0.50f)
+    val fillBrush = remember(fill, glass.isDark, glass.hasCustomWallpaper) {
+        val endAlpha = when {
+            isPureUltraDark -> fill.alpha
+            glass.isDark -> (fill.alpha - 0.06f).coerceAtLeast(0.45f)
+            else -> (fill.alpha - 0.12f).coerceAtLeast(0.50f)
         }
         Brush.verticalGradient(
             colors = listOf(fill, fill.copy(alpha = endAlpha))
         )
-    }
-    val darkReadabilityTint = remember(glass.isDark, strong) {
-        if (glass.isDark) Color(if (strong) 0x520A1220 else 0x3A0A1220) else Color.Transparent
     }
     val sheenBrush = remember(glass.specularSheen) {
         Brush.verticalGradient(colors = listOf(glass.specularSheen, Color.Transparent))
     }
     val baseModifier = modifier
         .clip(shape)
-        .border(width = 0.6.dp, color = outerHairlineColor, shape = shape)
-        .background(darkReadabilityTint)
+        .let { m ->
+            if (outerHairlineColor != Color.Transparent) {
+                m.border(width = 0.6.dp, color = outerHairlineColor, shape = shape)
+            } else m
+        }
         .background(brush = fillBrush)
-        .border(width = 1.15.dp, brush = borderBrush, shape = shape)
+        .border(width = 1.05.dp, brush = borderBrush, shape = shape)
         .let { m ->
             if (onClick != null) {
                 m.clickable(
@@ -326,13 +346,14 @@ fun GlassCard(
         }
 
     Box(modifier = baseModifier) {
-        // Subtle specular reflection along the top edge
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(30.dp)
-                .background(sheenBrush)
-        )
+        if (!isPureUltraDark) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .background(sheenBrush)
+            )
+        }
         Box(modifier = Modifier.padding(padding), content = content)
     }
 }
@@ -403,31 +424,45 @@ fun GlassSearchBar(
     testTag: String = "search_input"
 ) {
     val glass = LocalLumiGlass.current
+    val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
     val shape = RoundedCornerShape(24.dp)
-    val searchFill = remember(glass.isDark, glass.glassFillStrong) {
+    val searchFill = remember(glass.isDark, glass.hasCustomWallpaper, glass.glassFillStrong) {
         Brush.verticalGradient(
             colors = listOf(
                 glass.glassFillStrong,
-                glass.glassFillStrong.copy(alpha = if (glass.isDark) 0.16f else 0.64f)
+                glass.glassFillStrong.copy(
+                    alpha = when {
+                        isPureUltraDark -> 1f
+                        glass.isDark -> 0.65f
+                        else -> 0.64f
+                    }
+                )
             )
         )
     }
     val searchBorderBrush = remember(glass.borderTop, glass.borderBottom) {
         Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom))
     }
-    val searchOuterTint = remember(glass.isDark) {
-        if (glass.isDark) Color(0x22000000) else Color(0x141D4E89)
+    val searchOuterTint = remember(glass.isDark, glass.hasCustomWallpaper) {
+        when {
+            isPureUltraDark -> Color.Transparent
+            glass.isDark -> Color(0x28000000)
+            else -> Color(0x141D4E89)
+        }
     }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
             .clip(shape)
-            .border(width = 0.6.dp, color = searchOuterTint, shape = shape)
-            .background(if (glass.isDark) Color(0x400A1220) else Color.Transparent)
+            .let { m ->
+                if (searchOuterTint != Color.Transparent) {
+                    m.border(width = 0.6.dp, color = searchOuterTint, shape = shape)
+                } else m
+            }
             .background(searchFill)
             .border(
-                width = 1.15.dp,
+                width = 1.05.dp,
                 brush = searchBorderBrush,
                 shape = shape
             )
@@ -502,16 +537,18 @@ fun ContactAvatar(
         val idx = abs(displayName.hashCode()) % AvatarPalette.size
         AvatarPalette[idx]
     }
+    val avatarBrush = remember(tint) {
+        Brush.linearGradient(
+            colors = listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.55f))
+        )
+    }
+    val avatarBorder = remember { Color.White.copy(alpha = 0.55f) }
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.55f))
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+            .background(avatarBrush)
+            .border(1.dp, avatarBorder, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -546,6 +583,11 @@ fun FloatingLiquidDock(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLumiGlass.current
+    val wallpaper = LocalLumiWallpaper.current
+    val customRes = wallpaper.resolveDrawableRes()
+    val isPureUltraDark = glass.isDark && customRes == null
+    val dockBgRes = customRes ?: if (!glass.isDark) R.drawable.img_glass_bg_light else null
+    val dockPreviewPainter = if (LocalInspectionMode.current && dockBgRes != null) painterResource(dockBgRes) else null
     val tabs = AppTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
     val coroutineScope = rememberCoroutineScope()
@@ -554,41 +596,42 @@ fun FloatingLiquidDock(
     val currentOnSelectTab by rememberUpdatedState(onSelectTab)
 
     val shape = RoundedCornerShape(34.dp)
-    // Soft white transparent blurred-glass surface in BOTH Light and Dark modes
-    val dockFillBrush = remember(glass.isDark) {
-        if (glass.isDark) {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color(0x47FFFFFF),
-                    Color(0x2BFFFFFF)
-                )
+    // Extra-blurred background diffusion inside the dock (zero blur on dock icons/labels!)
+    val dockBlurModifier = remember(glass.isDark, customRes != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Modifier.blur(
+                radius = if (glass.isDark) 44.dp else 56.dp,
+                edgeTreatment = BlurredEdgeTreatment.Rectangle
             )
         } else {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xC8FFFFFF),
-                    Color(0x96F2F7FF)
-                )
+            Modifier
+        }
+    }
+    // Soft white transparent blurred-glass in Light Mode / deep frosted glass with wallpaper / pure obsidian in Ultra-Dark
+    val dockFillBrush = remember(glass.isDark, customRes != null) {
+        when {
+            isPureUltraDark -> Brush.verticalGradient(
+                colors = listOf(Color(0xF0080808), Color(0xF5040404))
+            )
+            glass.isDark -> Brush.verticalGradient(
+                colors = listOf(Color(0x7A101014), Color(0x9C06060A))
+            )
+            else -> Brush.verticalGradient(
+                colors = listOf(Color(0xB8FFFFFF), Color(0x8AF0F6FF))
             )
         }
     }
     // Single crisp outer glass border (no internal divider lines or extra inner contour rim)
-    val dockBorderBrush = remember(glass.isDark) {
-        if (glass.isDark) {
-            Brush.linearGradient(
-                colors = listOf(
-                    Color(0xE6FFFFFF),
-                    Color(0xB393C5FD),
-                    Color(0xE6E0F2FE)
-                )
+    val dockBorderBrush = remember(glass.isDark, customRes != null) {
+        when {
+            isPureUltraDark -> Brush.linearGradient(
+                colors = listOf(Color(0xFF333333), Color(0xFF202020), Color(0xFF333333))
             )
-        } else {
-            Brush.linearGradient(
-                colors = listOf(
-                    Color(0xF5FFFFFF),
-                    Color(0xCC6D90BA),
-                    Color(0xE6FFFFFF)
-                )
+            glass.isDark -> Brush.linearGradient(
+                colors = listOf(Color(0x66FFFFFF), Color(0x2EFFFFFF), Color(0x52FFFFFF))
+            )
+            else -> Brush.linearGradient(
+                colors = listOf(Color(0xFAFFFFFF), Color(0xCC7094BF), Color(0xEDFFFFFF))
             )
         }
     }
@@ -666,22 +709,47 @@ fun FloatingLiquidDock(
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
                 .height(76.dp)
-                .shadow(
-                    elevation = if (glass.isDark) 16.dp else 10.dp,
-                    shape = shape,
-                    ambientColor = if (glass.isDark) Color(0x88000000) else Color(0x221D6CE5),
-                    spotColor = if (glass.isDark) Color(0x6638BDF8) else Color(0x2438BDF8)
-                )
+                .let { m ->
+                    if (isPureUltraDark) {
+                        m
+                    } else {
+                        m.shadow(
+                            elevation = if (glass.isDark) 16.dp else 10.dp,
+                            shape = shape,
+                            ambientColor = if (glass.isDark) Color(0x88000000) else Color(0x221D6CE5),
+                            spotColor = if (glass.isDark) Color(0x55000000) else Color(0x2438BDF8)
+                        )
+                    }
+                }
                 .clip(shape)
-                .background(if (glass.isDark) Color(0x3D0A1220) else Color(0x2EFFFFFF))
-                .background(dockFillBrush)
-                .border(
-                    width = 1.5.dp,
-                    brush = dockBorderBrush,
-                    shape = shape
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
+            // Heavy blurred background diffusion layer inside the dock shell (stays crisp behind 3D icons)
+            if (!isPureUltraDark && dockBgRes != null) {
+                AsyncImage(
+                    model = dockBgRes,
+                    contentDescription = null,
+                    placeholder = dockPreviewPainter,
+                    error = dockPreviewPainter,
+                    contentScale = ContentScale.FillWidth,
+                    alignment = Alignment.BottomCenter,
+                    alpha = if (glass.isDark) 0.58f else 0.78f,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer()
+                        .then(dockBlurModifier)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(dockFillBrush)
+                    .border(
+                        width = 1.4.dp,
+                        brush = dockBorderBrush,
+                        shape = shape
+                    )
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -783,36 +851,42 @@ fun FloatingLiquidDock(
                     val dropletTop = (size.height - dropletHeight) / 2f
                     val corner = CornerRadius(dropletHeight / 2f, dropletHeight / 2f)
 
-                    // Subtle aqua-glass ambient aura underneath the droplet
-                    drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = if (glass.isDark) 0.34f else 0.22f),
-                                LumiCyanHighlight.copy(alpha = if (glass.isDark) 0.16f else 0.10f),
-                                Color.Transparent
+                    if (!isPureUltraDark) {
+                        // Subtle aqua-glass ambient aura underneath the droplet
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    if (glass.isDark) Color(0x2EFFFFFF) else primaryColor.copy(alpha = 0.22f),
+                                    if (glass.isDark) Color(0x14FFFFFF) else LumiCyanHighlight.copy(alpha = 0.10f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(dropletLeft + dropletWidth / 2f, dropletTop + dropletHeight * 0.65f),
+                                radius = max(dropletWidth, dropletHeight) * 0.9f
                             ),
-                            center = Offset(dropletLeft + dropletWidth / 2f, dropletTop + dropletHeight * 0.65f),
-                            radius = max(dropletWidth, dropletHeight) * 0.9f
-                        ),
-                        topLeft = Offset(dropletLeft - 6f, dropletTop - 2f),
-                        size = Size(dropletWidth + 12f, dropletHeight + 6f),
-                        cornerRadius = corner
-                    )
+                            topLeft = Offset(dropletLeft - 6f, dropletTop - 2f),
+                            size = Size(dropletWidth + 12f, dropletHeight + 6f),
+                            cornerRadius = corner
+                        )
+                    }
 
-                    // Translucent water-jelly droplet body
+                    // Translucent water-jelly droplet body (pure obsidian glass in Ultra-Dark Mode!)
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            colors = if (glass.isDark) {
-                                listOf(
-                                    Color(0x52FFFFFF),
-                                    primaryColor.copy(alpha = 0.28f),
-                                    Color(0x2856CCF2)
+                            colors = when {
+                                isPureUltraDark -> listOf(
+                                    Color(0xFF202020),
+                                    Color(0xFF141414),
+                                    Color(0xFF1A1A1A)
                                 )
-                            } else {
-                                listOf(
-                                    Color(0xD8FFFFFF),
-                                    primaryColor.copy(alpha = 0.16f),
-                                    LumiCyanHighlight.copy(alpha = 0.22f)
+                                glass.isDark -> listOf(
+                                    Color(0x3DFFFFFF),
+                                    Color(0x24FFFFFF),
+                                    Color(0x1AFFFFFF)
+                                )
+                                else -> listOf(
+                                    Color(0xDCFFFFFF),
+                                    primaryColor.copy(alpha = 0.15f),
+                                    LumiCyanHighlight.copy(alpha = 0.20f)
                                 )
                             },
                             startY = dropletTop,
@@ -823,33 +897,39 @@ fun FloatingLiquidDock(
                         cornerRadius = corner
                     )
 
-                    // Crisp refracted inner specular highlight crescent near top edge
-                    val sheenInset = dropletWidth * 0.16f
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = if (glass.isDark) 0.42f else 0.85f),
-                                Color.Transparent
+                    if (!isPureUltraDark) {
+                        // Crisp refracted inner specular highlight crescent near top edge
+                        val sheenInset = dropletWidth * 0.16f
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (glass.isDark) 0.28f else 0.85f),
+                                    Color.Transparent
+                                ),
+                                startY = dropletTop + 2f,
+                                endY = dropletTop + dropletHeight * 0.46f
                             ),
-                            startY = dropletTop + 2f,
-                            endY = dropletTop + dropletHeight * 0.46f
-                        ),
-                        topLeft = Offset(dropletLeft + sheenInset, dropletTop + sheenOffsetYPx),
-                        size = Size((dropletWidth - sheenInset * 2f).coerceAtLeast(12f), dropletHeight * 0.34f),
-                        cornerRadius = CornerRadius(dropletHeight * 0.2f, dropletHeight * 0.2f)
-                    )
+                            topLeft = Offset(dropletLeft + sheenInset, dropletTop + sheenOffsetYPx),
+                            size = Size((dropletWidth - sheenInset * 2f).coerceAtLeast(12f), dropletHeight * 0.34f),
+                            cornerRadius = CornerRadius(dropletHeight * 0.2f, dropletHeight * 0.2f)
+                        )
+                    }
 
-                    // Clearly visible flexible glass rim outline around the water droplet
+                    // Crisp flexible rim outline around the droplet
                     drawRoundRect(
                         brush = Brush.linearGradient(
-                            colors = if (glass.isDark) {
-                                listOf(
-                                    Color(0xF5FFFFFF),
-                                    Color(0xCC7CB8FF),
-                                    Color(0xF5A5F3FC)
+                            colors = when {
+                                isPureUltraDark -> listOf(
+                                    Color(0xFF424242),
+                                    Color(0xFF2A2A2A),
+                                    Color(0xFF424242)
                                 )
-                            } else {
-                                listOf(
+                                glass.isDark -> listOf(
+                                    Color(0x88FFFFFF),
+                                    Color(0x44FFFFFF),
+                                    Color(0x77FFFFFF)
+                                )
+                                else -> listOf(
                                     Color(0xD91D6CE5),
                                     Color(0xB30EA5E9),
                                     Color(0xD91D6CE5)
@@ -915,7 +995,11 @@ fun FloatingLiquidDock(
                                                 .size(9.dp)
                                                 .clip(CircleShape)
                                                 .background(Color(0xFFFF3B30))
-                                                .border(1.2.dp, Color.White, CircleShape)
+                                                .border(
+                                                    1.2.dp,
+                                                    if (isPureUltraDark) Color.Black else Color.White,
+                                                    CircleShape
+                                                )
                                         )
                                     }
                                 }
@@ -932,6 +1016,7 @@ fun FloatingLiquidDock(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -44,6 +44,7 @@ import com.example.ui.viewmodel.LumiViewModel
 
 private enum class ChatsFilter(val label: String) {
     ALL("All"),
+    UNKNOWN("Unknown"),
     UNREAD("Unread"),
     PINNED("Pinned")
 }
@@ -54,26 +55,32 @@ fun ChatsScreen(
     onOpenConversation: (String) -> Unit
 ) {
     val conversations by viewModel.allConversations.collectAsStateWithLifecycle()
+    val isLoaded by viewModel.isConversationsLoaded.collectAsStateWithLifecycle()
     val query by viewModel.chatsQuery.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(ChatsFilter.ALL) }
     val glass = LocalLumiGlass.current
 
     val filtered = remember(conversations, query, filter) {
-        conversations
-            .filter { !it.isBlocked && !it.isSpam }
-            .filter { conv ->
-                when (filter) {
+        val trimmed = query.trim()
+        buildList(conversations.size) {
+            for (conv in conversations) {
+                if (conv.isBlocked) continue
+                val matchesFilter = when (filter) {
                     ChatsFilter.ALL -> true
+                    ChatsFilter.UNKNOWN -> conv.displayName == conv.address
                     ChatsFilter.UNREAD -> conv.unreadCount > 0
                     ChatsFilter.PINNED -> conv.isPinned
                 }
+                if (!matchesFilter) continue
+                if (trimmed.isEmpty() ||
+                    conv.displayName.contains(trimmed, ignoreCase = true) ||
+                    conv.address.contains(trimmed, ignoreCase = true) ||
+                    conv.lastMessagePreview.contains(trimmed, ignoreCase = true)
+                ) {
+                    add(conv)
+                }
             }
-            .filter { conv ->
-                query.isBlank() ||
-                    conv.displayName.contains(query, ignoreCase = true) ||
-                    conv.address.contains(query, ignoreCase = true) ||
-                    conv.lastMessagePreview.contains(query, ignoreCase = true)
-            }
+        }
     }
 
     LazyColumn(
@@ -92,7 +99,7 @@ fun ChatsScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "All active SMS conversations",
+                text = "Known contacts & unknown numbers",
                 style = MaterialTheme.typography.bodyMedium,
                 color = glass.mutedInk,
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
@@ -131,19 +138,19 @@ fun ChatsScreen(
                             labelColor = MaterialTheme.colorScheme.onSurface,
                             iconColor = glass.mutedInk,
                             selectedContainerColor = if (glass.isDark) {
-                                androidx.compose.ui.graphics.Color(0x47FFFFFF)
+                                androidx.compose.ui.graphics.Color(0xFF262626)
                             } else {
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                             },
-                            selectedLabelColor = if (glass.isDark) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.primary,
-                            selectedLeadingIconColor = if (glass.isDark) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.primary
+                            selectedLabelColor = if (glass.isDark) androidx.compose.ui.graphics.Color(0xFFE4E4E7) else MaterialTheme.colorScheme.primary,
+                            selectedLeadingIconColor = if (glass.isDark) androidx.compose.ui.graphics.Color(0xFFE4E4E7) else MaterialTheme.colorScheme.primary
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = selected,
-                            borderColor = glass.borderTop.copy(alpha = 0.72f),
+                            borderColor = glass.borderTop.copy(alpha = if (glass.isDark) 0.9f else 0.72f),
                             selectedBorderColor = if (glass.isDark) {
-                                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f)
+                                androidx.compose.ui.graphics.Color(0xFF525252)
                             } else {
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                             }
@@ -154,16 +161,18 @@ fun ChatsScreen(
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (isLoaded && filtered.isEmpty()) {
             item(key = "empty") {
                 Spacer(modifier = Modifier.height(16.dp))
                 EmptyStateGlass(
                     title = when (filter) {
+                        ChatsFilter.UNKNOWN -> "No unknown chats"
                         ChatsFilter.UNREAD -> "All caught up"
                         ChatsFilter.PINNED -> "No pinned chats"
                         ChatsFilter.ALL -> "No conversations found"
                     },
                     subtitle = when (filter) {
+                        ChatsFilter.UNKNOWN -> "Messages from unsaved numbers will appear here."
                         ChatsFilter.UNREAD -> "Unread SMS messages will appear here."
                         ChatsFilter.PINNED -> "Tap the pin icon on any conversation to keep it at the top."
                         ChatsFilter.ALL -> "Start a new conversation from Inbox or Contacts."
@@ -184,7 +193,7 @@ fun ChatsScreen(
                     conversation = conv,
                     onOpen = { onOpenConversation(conv.address) },
                     onTogglePin = { viewModel.togglePin(conv.threadKey) },
-                    showSpamIndicator = false,
+                    showSpamIndicator = true,
                     showOutgoingPrefix = true
                 )
             }

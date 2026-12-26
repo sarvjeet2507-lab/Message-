@@ -10,6 +10,7 @@ import com.example.core.PhoneNumberUtils
 import com.example.data.local.BlockedNumberEntity
 import com.example.data.local.CachedMessageEntity
 import com.example.data.local.ConversationMetaEntity
+import com.example.data.local.DeletedMessageTombstoneEntity
 import com.example.data.local.LumiDao
 import com.example.data.local.ScheduledSmsEntity
 import com.example.data.model.BlockedNumber
@@ -26,6 +27,8 @@ import com.example.sms.TelephonySmsEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -42,15 +45,24 @@ class MessageRepository(
 ) {
 
     fun observeAllMessages(): Flow<List<SmsMessage>> {
-        return dao.observeAllMessages().map { list -> list.map { it.toDomain() } }
+        return dao.observeAllMessages()
+            .map { list -> list.map { it.toDomain() } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     fun observeMessagesForThread(threadKey: String): Flow<List<SmsMessage>> {
-        return dao.observeMessagesForThread(threadKey).map { list -> list.map { it.toDomain() } }
+        return dao.observeMessagesForThread(threadKey)
+            .map { list -> list.map { it.toDomain() } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     fun observeRecentlyDeleted(): Flow<List<SmsMessage>> {
-        return dao.observeDeletedMessages().map { list -> list.map { it.toDomain() } }
+        return dao.observeDeletedMessages()
+            .map { list -> list.map { it.toDomain() } }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     suspend fun moveMessageToRecentlyDeleted(dedupKey: String) = withContext(Dispatchers.IO) {
@@ -66,17 +78,36 @@ class MessageRepository(
     }
 
     suspend fun permanentlyDeleteMessage(dedupKey: String) = withContext(Dispatchers.IO) {
+        dao.insertTombstone(DeletedMessageTombstoneEntity(dedupKey = dedupKey))
         dao.permanentlyDeleteMessage(dedupKey)
     }
 
     suspend fun emptyRecentlyDeleted() = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val keys = dao.getSoftDeletedDedupKeys()
+        if (keys.isNotEmpty()) {
+            dao.insertTombstones(keys.map { DeletedMessageTombstoneEntity(dedupKey = it, deletedAtMillis = now) })
+        }
         dao.emptyRecentlyDeleted()
     }
 
     suspend fun purgeExpiredDeletedMessages(nowMillis: Long = System.currentTimeMillis()): Int =
         withContext(Dispatchers.IO) {
-            dao.purgeExpiredDeletedMessages(nowMillis - RECENTLY_DELETED_RETENTION_MS)
+            val cutoff = nowMillis - RECENTLY_DELETED_RETENTION_MS
+            val expiredKeys = dao.getExpiredDeletedDedupKeys(cutoff)
+            if (expiredKeys.isNotEmpty()) {
+                dao.insertTombstones(expiredKeys.map { DeletedMessageTombstoneEntity(dedupKey = it, deletedAtMillis = nowMillis) })
+            }
+            dao.purgeExpiredDeletedMessages(cutoff)
         }
+
+    suspend fun getTotalMessageCount(): Int = withContext(Dispatchers.IO) {
+        dao.getTotalMessageCount()
+    }
+
+    suspend fun getLatestMessageTimestamp(): Long = withContext(Dispatchers.IO) {
+        dao.getLatestMessageTimestamp() ?: 0L
+    }
 
     fun observeBlockedNumbers(): Flow<List<BlockedNumber>> {
         return dao.observeBlockedNumbers().map { list ->
@@ -89,6 +120,8 @@ class MessageRepository(
                 )
             }
         }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     fun observeScheduledSms(): Flow<List<ScheduledSms>> {
@@ -106,6 +139,8 @@ class MessageRepository(
                 )
             }
         }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     fun observeConversations(
@@ -121,6 +156,8 @@ class MessageRepository(
         ) { messages, metas, blocked, contacts, spamEnabled ->
             buildConversations(messages, metas, blocked, contacts, spamEnabled)
         }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
     }
 
     internal fun buildConversations(
@@ -198,12 +235,18 @@ class MessageRepository(
 
     /**
      * Reads real SMS/MMS from Android's Telephony provider and inserts into local cache
-     * using IGNORE conflict resolution so history is preserved and duplicates are prevented.
+     * using IGNORE conflict resolution and tombstone filtering so deleted or old history
+     * is never re-imported on future syncs.
      */
-    suspend fun syncFromTelephonyProvider(): Result<Int> = withContext(Dispatchers.IO) {
-        val result = smsEngine.readAllMessagesFromProvider()
+    suspend fun syncFromTelephonyProvider(sinceTimestamp: Long = 0L): Result<Int> = withContext(Dispatchers.IO) {
+        val result = smsEngine.readAllMessagesFromProvider(sinceTimestamp = sinceTimestamp)
         result.map { providerMessages ->
-            val entities = providerMessages.map { it.toEntity() }
+            if (providerMessages.isEmpty()) return@map 0
+            val tombstones = dao.getAllTombstoneKeys().toHashSet()
+            val entities = providerMessages
+                .map { it.toEntity() }
+                .filterNot { it.dedupKey in tombstones }
+            if (entities.isEmpty()) return@map 0
             val insertedIds = dao.insertMessagesIgnoreDuplicates(entities)
             insertedIds.count { it != -1L }
         }

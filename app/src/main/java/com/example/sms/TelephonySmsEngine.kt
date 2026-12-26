@@ -70,20 +70,23 @@ class TelephonySmsEngine(private val context: Context) {
         return context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
     }
 
-    suspend fun readAllMessagesFromProvider(limit: Int = 500): Result<List<SmsMessage>> =
+    suspend fun readAllMessagesFromProvider(
+        limit: Int = 500,
+        sinceTimestamp: Long = 0L
+    ): Result<List<SmsMessage>> =
         withContext(Dispatchers.IO) {
             if (!hasReadSmsPermission()) {
                 return@withContext Result.failure(SecurityException("SMS read permission not granted."))
             }
             runCatching {
                 val results = mutableListOf<SmsMessage>()
-                results += readSmsTable(limit)
-                results += readMmsTable(limit = 100)
+                results += readSmsTable(limit, sinceTimestamp)
+                results += readMmsTable(limit = 100, sinceTimestamp = sinceTimestamp)
                 results.sortedByDescending { it.timestamp }
             }
         }
 
-    private fun readSmsTable(limit: Int): List<SmsMessage> {
+    private fun readSmsTable(limit: Int, sinceTimestamp: Long = 0L): List<SmsMessage> {
         val list = mutableListOf<SmsMessage>()
         val supportsSubId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1
         val projection = buildList {
@@ -96,11 +99,13 @@ class TelephonySmsEngine(private val context: Context) {
             if (supportsSubId) add(Telephony.Sms.SUBSCRIPTION_ID)
         }.toTypedArray()
         runCatching {
+            val selection = if (sinceTimestamp > 0L) "${Telephony.Sms.DATE} > ?" else null
+            val selectionArgs = if (sinceTimestamp > 0L) arrayOf(sinceTimestamp.toString()) else null
             context.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
                 projection,
-                null,
-                null,
+                selection,
+                selectionArgs,
                 "${Telephony.Sms.DATE} DESC"
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndex(Telephony.Sms._ID)
@@ -156,7 +161,7 @@ class TelephonySmsEngine(private val context: Context) {
         return list
     }
 
-    private fun readMmsTable(limit: Int): List<SmsMessage> {
+    private fun readMmsTable(limit: Int, sinceTimestamp: Long = 0L): List<SmsMessage> {
         val list = mutableListOf<SmsMessage>()
         val supportsSubId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1
         val projection = buildList {
@@ -167,11 +172,15 @@ class TelephonySmsEngine(private val context: Context) {
             if (supportsSubId) add(Telephony.Mms.SUBSCRIPTION_ID)
         }.toTypedArray()
         runCatching {
+            // Android's MMS table stores DATE in seconds since epoch.
+            val sinceSeconds = if (sinceTimestamp > 0L) sinceTimestamp / 1000L else 0L
+            val selection = if (sinceSeconds > 0L) "${Telephony.Mms.DATE} > ?" else null
+            val selectionArgs = if (sinceSeconds > 0L) arrayOf(sinceSeconds.toString()) else null
             context.contentResolver.query(
                 Telephony.Mms.CONTENT_URI,
                 projection,
-                null,
-                null,
+                selection,
+                selectionArgs,
                 "${Telephony.Mms.DATE} DESC"
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndex(Telephony.Mms._ID)

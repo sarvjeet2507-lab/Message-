@@ -13,6 +13,9 @@ class SpamDetector {
         "bit.ly/", "tinyurl.com/", "t.co/", "is.gd/", "cutt.ly/", "rb.gy/", "shorturl.at/", "tiny.cc/"
     )
 
+    private val ipUrlRegex = Regex("""https?://\d{1,3}(\.\d{1,3}){3}""")
+    private val shortcodeRegex = Regex("^[A-Za-z]{2}-[A-Za-z0-9]{4,8}$")
+
     private val lureKeywords = listOf(
         "won a prize" to "Prize / lottery wording",
         "congratulations! you won" to "Lottery claim language",
@@ -67,7 +70,7 @@ class SpamDetector {
         if (shortUrlHosts.any { lowerBody.contains(it) }) {
             score += 30
             reasons.add("Contains shortened link")
-        } else if (Regex("""https?://\d{1,3}(\.\d{1,3}){3}""").containsMatchIn(lowerBody)) {
+        } else if (ipUrlRegex.containsMatchIn(lowerBody)) {
             score += 45
             reasons.add("Contains raw IP address link")
         } else if (lowerBody.contains("http://") && !lowerBody.contains("https://")) {
@@ -88,7 +91,7 @@ class SpamDetector {
         }
 
         val trimmedSender = sender.trim()
-        val isBulkShortcode = trimmedSender.matches(Regex("^[A-Za-z]{2}-[A-Za-z0-9]{4,8}$"))
+        val isBulkShortcode = shortcodeRegex.matches(trimmedSender)
         if (isBulkShortcode && score > 0) {
             score += 10
             reasons.add("Unknown promotional sender ID")

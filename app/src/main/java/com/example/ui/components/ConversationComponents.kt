@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,8 +96,11 @@ fun ConversationRowCard(
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
+                    val timeLabel = remember(conversation.lastTimestamp) {
+                        FormatUtils.formatConversationTime(conversation.lastTimestamp)
+                    }
                     Text(
-                        text = FormatUtils.formatConversationTime(conversation.lastTimestamp),
+                        text = timeLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (conversation.unreadCount > 0) {
                             MaterialTheme.colorScheme.primary
@@ -110,6 +114,14 @@ fun ConversationRowCard(
                     Text(
                         text = conversation.address,
                         style = MaterialTheme.typography.bodySmall,
+                        color = glass.mutedInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Text(
+                        text = "Unknown number",
+                        style = MaterialTheme.typography.labelSmall,
                         color = glass.mutedInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

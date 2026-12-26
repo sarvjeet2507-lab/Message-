@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AppWallpaper
 import com.example.data.model.LumiSettings
 import com.example.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +31,9 @@ class LumiPreferences(private val context: Context) {
         val ADAPTIVE_REFRESH_ENABLED = booleanPreferencesKey("adaptive_refresh_enabled")
         val ECO_THERMAL_GUARD_ENABLED = booleanPreferencesKey("eco_thermal_guard_enabled")
         val HAS_COMPLETED_INITIAL_SMS_SYNC = booleanPreferencesKey("has_completed_initial_sms_sync")
+        val LAST_SMS_SYNC_TIMESTAMP = longPreferencesKey("last_sms_sync_timestamp")
         val USE_PHONE_DEFAULT_HEADER_ICON = booleanPreferencesKey("use_phone_default_header_icon")
+        val SELECTED_WALLPAPER_ID = stringPreferencesKey("selected_wallpaper_id")
     }
 
     val settings: Flow<LumiSettings> = context.lumiDataStore.data.map { prefs ->
@@ -47,7 +51,9 @@ class LumiPreferences(private val context: Context) {
             adaptiveRefreshEnabled = prefs[Keys.ADAPTIVE_REFRESH_ENABLED] ?: true,
             ecoThermalGuardEnabled = prefs[Keys.ECO_THERMAL_GUARD_ENABLED] ?: true,
             hasCompletedInitialSmsSync = prefs[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] ?: false,
-            usePhoneDefaultHeaderIcon = prefs[Keys.USE_PHONE_DEFAULT_HEADER_ICON] ?: false
+            lastSmsSyncTimestamp = prefs[Keys.LAST_SMS_SYNC_TIMESTAMP] ?: 0L,
+            usePhoneDefaultHeaderIcon = prefs[Keys.USE_PHONE_DEFAULT_HEADER_ICON] ?: false,
+            wallpaperId = prefs[Keys.SELECTED_WALLPAPER_ID] ?: AppWallpaper.DEFAULT.id
         )
     }
 
@@ -90,11 +96,32 @@ class LumiPreferences(private val context: Context) {
         context.lumiDataStore.edit { it[Keys.ECO_THERMAL_GUARD_ENABLED] = enabled }
     }
 
-    suspend fun markInitialSmsSyncCompleted(completed: Boolean = true) {
-        context.lumiDataStore.edit { it[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] = completed }
+    suspend fun markInitialSmsSyncCompleted(completed: Boolean = true, syncTimestampMillis: Long = System.currentTimeMillis()) {
+        context.lumiDataStore.edit {
+            it[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] = completed
+            if (syncTimestampMillis > 0L) {
+                val prev = it[Keys.LAST_SMS_SYNC_TIMESTAMP] ?: 0L
+                if (syncTimestampMillis > prev) {
+                    it[Keys.LAST_SMS_SYNC_TIMESTAMP] = syncTimestampMillis
+                }
+            }
+        }
+    }
+
+    suspend fun setLastSmsSyncTimestamp(timestampMillis: Long) {
+        context.lumiDataStore.edit {
+            val prev = it[Keys.LAST_SMS_SYNC_TIMESTAMP] ?: 0L
+            if (timestampMillis > prev) {
+                it[Keys.LAST_SMS_SYNC_TIMESTAMP] = timestampMillis
+            }
+        }
     }
 
     suspend fun setUsePhoneDefaultHeaderIcon(enabled: Boolean) {
         context.lumiDataStore.edit { it[Keys.USE_PHONE_DEFAULT_HEADER_ICON] = enabled }
+    }
+
+    suspend fun setWallpaper(wallpaperId: String) {
+        context.lumiDataStore.edit { it[Keys.SELECTED_WALLPAPER_ID] = wallpaperId }
     }
 }

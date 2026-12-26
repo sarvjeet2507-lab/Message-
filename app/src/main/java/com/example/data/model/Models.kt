@@ -13,6 +13,71 @@ enum class ThemeMode {
     DARK
 }
 
+enum class WallpaperCategory(val label: String) {
+    ALL("All"),
+    DEFAULT("Default"),
+    NATURE("Nature"),
+    SPACE("Space"),
+    BEACH("Beaches"),
+    OCEAN("Oceans"),
+    ANIME("Anime")
+}
+
+enum class AppWallpaper(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val category: WallpaperCategory
+) {
+    DEFAULT(
+        id = "default",
+        title = "Pure Glass / Ultra-Dark",
+        subtitle = "Soft white in Light • True black in Dark",
+        category = WallpaperCategory.DEFAULT
+    ),
+    NATURE_ALPINE(
+        id = "nature_alpine",
+        title = "Alpine Sunrise",
+        subtitle = "Nature • 8K Ultra HD Art",
+        category = WallpaperCategory.NATURE
+    ),
+    SPACE_NEBULA(
+        id = "space_nebula",
+        title = "Cosmic Nebula",
+        subtitle = "Space • 8K Ultra HD Art",
+        category = WallpaperCategory.SPACE
+    ),
+    BEACH_LAGOON(
+        id = "beach_lagoon",
+        title = "Tropical Lagoon",
+        subtitle = "Beaches • 8K Ultra HD Art",
+        category = WallpaperCategory.BEACH
+    ),
+    OCEAN_WAVES(
+        id = "ocean_waves",
+        title = "Sapphire Waves",
+        subtitle = "Oceans • 8K Ultra HD Art",
+        category = WallpaperCategory.OCEAN
+    ),
+    ANIME_INFINITE(
+        id = "anime_infinite",
+        title = "Infinite Sorcerer",
+        subtitle = "Anime • 8K Ultra HD Art",
+        category = WallpaperCategory.ANIME
+    ),
+    ANIME_SHADOW(
+        id = "anime_shadow",
+        title = "Shadow Sovereign",
+        subtitle = "Anime • 8K Ultra HD Art",
+        category = WallpaperCategory.ANIME
+    );
+
+    companion object {
+        fun fromId(id: String?): AppWallpaper =
+            entries.firstOrNull { it.id == id } ?: DEFAULT
+    }
+}
+
 enum class MessageStatus {
     RECEIVED,
     PENDING,
@@ -125,7 +190,9 @@ data class LumiSettings(
     val adaptiveRefreshEnabled: Boolean = true,
     val ecoThermalGuardEnabled: Boolean = true,
     val hasCompletedInitialSmsSync: Boolean = false,
-    val usePhoneDefaultHeaderIcon: Boolean = false
+    val lastSmsSyncTimestamp: Long = 0L,
+    val usePhoneDefaultHeaderIcon: Boolean = false,
+    val wallpaperId: String = AppWallpaper.DEFAULT.id
 )
 
 sealed interface LoadResult<out T> {

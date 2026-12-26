@@ -68,40 +68,50 @@ fun InboxScreen(
     onRequestPermissions: () -> Unit
 ) {
     val conversations by viewModel.allConversations.collectAsStateWithLifecycle()
+    val isLoaded by viewModel.isConversationsLoaded.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val query by viewModel.inboxQuery.collectAsStateWithLifecycle()
     val glass = LocalLumiGlass.current
 
-    val incomingOnly = remember(conversations) {
-        conversations
-            .filter { !it.isBlocked && it.hasIncomingMessage }
-            .map { conv ->
-                conv.copy(
-                    lastMessagePreview = conv.lastIncomingPreview,
-                    lastTimestamp = conv.lastIncomingTimestamp,
-                    isMmsLast = conv.isMmsLastIncoming,
-                    isLastOutgoing = false
-                )
+    val inboxUi = remember(conversations, query) {
+        val trimmedQuery = query.trim()
+        val incoming = ArrayList<com.example.data.model.Conversation>()
+        var spam = 0
+        for (conv in conversations) {
+            if (conv.isBlocked || !conv.hasIncomingMessage) continue
+            if (conv.isSpam) {
+                spam++
+                continue
             }
-            .sortedWith(
-                compareByDescending<com.example.data.model.Conversation> { it.isPinned }
-                    .thenByDescending { it.lastTimestamp }
+            val projected = conv.copy(
+                lastMessagePreview = conv.lastIncomingPreview,
+                lastTimestamp = conv.lastIncomingTimestamp,
+                isMmsLast = conv.isMmsLastIncoming,
+                isLastOutgoing = false
             )
-    }
-
-    val filtered = remember(incomingOnly, query) {
-        if (query.isBlank()) incomingOnly
-        else incomingOnly.filter {
-            it.displayName.contains(query, ignoreCase = true) ||
-                it.address.contains(query, ignoreCase = true) ||
-                it.lastMessagePreview.contains(query, ignoreCase = true)
+            if (trimmedQuery.isEmpty() ||
+                projected.displayName.contains(trimmedQuery, ignoreCase = true) ||
+                projected.address.contains(trimmedQuery, ignoreCase = true) ||
+                projected.lastMessagePreview.contains(trimmedQuery, ignoreCase = true)
+            ) {
+                incoming.add(projected)
+            }
         }
+        incoming.sortWith(
+            compareByDescending<com.example.data.model.Conversation> { it.isPinned }
+                .thenByDescending { it.lastTimestamp }
+        )
+        val pinnedList = ArrayList<com.example.data.model.Conversation>()
+        val regularList = ArrayList<com.example.data.model.Conversation>()
+        for (conv in incoming) {
+            if (conv.isPinned) pinnedList.add(conv) else regularList.add(conv)
+        }
+        Triple(spam, pinnedList, regularList)
     }
-
-    val spamCount = remember(incomingOnly) { incomingOnly.count { it.isSpam } }
-    val pinned = remember(filtered) { filtered.filter { it.isPinned && !it.isSpam } }
-    val regular = remember(filtered) { filtered.filter { !it.isPinned && !it.isSpam } }
+    val spamCount = inboxUi.first
+    val pinned = inboxUi.second
+    val regular = inboxUi.third
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -236,7 +246,7 @@ fun InboxScreen(
                         onAction = onRequestPermissions
                     )
                 }
-            } else if (pinned.isEmpty() && regular.isEmpty()) {
+            } else if (isLoaded && pinned.isEmpty() && regular.isEmpty()) {
                 item(key = "empty_state") {
                     Spacer(modifier = Modifier.height(12.dp))
                     EmptyStateGlass(
@@ -297,36 +307,37 @@ fun InboxScreen(
         }
 
         // Soft white transparent dynamic glass New Message floating button
-        val fabFill = remember(glass.isDark) {
-            if (glass.isDark) {
-                Brush.verticalGradient(listOf(Color(0x52FFFFFF), Color(0x30FFFFFF)))
-            } else {
-                Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xBDEDF5FF)))
+        val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
+        val fabFill = remember(glass.isDark, glass.hasCustomWallpaper) {
+            when {
+                isPureUltraDark -> Brush.verticalGradient(listOf(Color(0xFF141414), Color(0xFF0A0A0A)))
+                glass.isDark -> Brush.verticalGradient(listOf(Color(0xB816161C), Color(0xCF08080C)))
+                else -> Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xBDEDF5FF)))
             }
         }
-        val fabBorder = remember(glass.isDark) {
+        val fabBorder = remember(glass.isDark, glass.hasCustomWallpaper) {
             Brush.linearGradient(
-                if (glass.isDark) {
-                    listOf(Color(0xCCFFFFFF), Color(0x66B8DBFF), Color(0x99FFFFFF))
-                } else {
-                    listOf(Color.White, Color(0xB39AB8DB), Color.White)
+                when {
+                    isPureUltraDark -> listOf(Color(0xFF333333), Color(0xFF1F1F1F), Color(0xFF333333))
+                    glass.isDark -> listOf(Color(0x52FFFFFF), Color(0x24FFFFFF), Color(0x3DFFFFFF))
+                    else -> listOf(Color.White, Color(0xB39AB8DB), Color.White)
                 }
             )
         }
-        val fabInk = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
+        val fabInk = if (glass.isDark) Color(0xFFE4E4E7) else MaterialTheme.colorScheme.primary
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 20.dp, bottom = 104.dp)
                 .height(52.dp)
                 .shadow(
-                    elevation = if (glass.isDark) 16.dp else 12.dp,
+                    elevation = if (isPureUltraDark) 8.dp else if (glass.isDark) 16.dp else 12.dp,
                     shape = RoundedCornerShape(22.dp),
                     ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x241D4E89),
-                    spotColor = if (glass.isDark) Color(0x4DFFFFFF) else Color(0x221D4E89)
+                    spotColor = if (glass.isDark) Color.Transparent else Color(0x221D4E89)
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .background(if (glass.isDark) Color(0x520A1220) else Color.Transparent)
+                .background(if (glass.isDark) Color(0xFF080808).copy(alpha = if (isPureUltraDark) 1f else 0.45f) else Color.Transparent)
                 .background(fabFill)
                 .border(1.3.dp, fabBorder, RoundedCornerShape(22.dp))
                 .clickable(

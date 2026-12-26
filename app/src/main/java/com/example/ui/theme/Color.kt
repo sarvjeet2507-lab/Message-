@@ -2,9 +2,9 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Brand & Accent Tokens — serene crystalline azure inspired by refracted glass
+// Brand & Accent Tokens — serene crystalline azure for Light Mode
 val LumiAzureLight = Color(0xFF1D6CE5)
-val LumiAzureDark = Color(0xFF7CB8FF)
+val LumiAzureDark = Color(0xFFE4E4E7) // Clean neutral monochrome accent for Ultra-Dark Mode
 val LumiCyanHighlight = Color(0xFF56CCF2)
 val LumiDeepBlue = Color(0xFF0E4FB5)
 
@@ -18,29 +18,38 @@ val LumiLightGlassFillStrong = Color(0xCEFFFFFF)  // Airy frosted white for head
 val LumiLightGlassFillSubtle = Color(0x8AFFFFFF)  // Delicate translucent white for nested chips/rows
 val LumiLightGlassBorderTop = Color(0xFFFFFFFF)
 val LumiLightGlassBorderBottom = Color(0x9995B4DA)
-val LumiLightOutgoingBubble = Color(0xFF1D6CE5)
-val LumiLightIncomingBubble = Color(0xCCFFFFFF)
+val LumiLightOutgoingBubble = Color(0xCC1D6CE5)
+val LumiLightIncomingBubble = Color(0xC2FFFFFF)
 
-// Dark Mode Obsidian Aurora & Soft White Transparent Glass (high-contrast legible typography)
-val LumiDarkBg = Color(0xFF070C17)
-val LumiDarkSurface = Color(0xFF0E1728)
-val LumiDarkInk = Color(0xFFF8FAFC)
-val LumiDarkInkMuted = Color(0xFFE2E8F0)
-val LumiDarkGlassFill = Color(0x2BFFFFFF)         // 17% soft white frosted glass over dark aurora
-val LumiDarkGlassFillStrong = Color(0x40FFFFFF)   // 25% soft white glass for headers, search & dialogs
-val LumiDarkGlassFillSubtle = Color(0x1EFFFFFF)   // 12% subtle white glass for nested chips/rows
-val LumiDarkGlassBorderTop = Color(0x99FFFFFF)
-val LumiDarkGlassBorderBottom = Color(0x52B8DBFF)
-val LumiDarkOutgoingBubble = Color(0xFF2563EB)
-val LumiDarkIncomingBubble = Color(0x36FFFFFF)
+// Ultra-Dark Mode True Black (NO white dots, NO colored aurora orbs)
+val LumiDarkBg = Color(0xFF000000)
+val LumiDarkSurface = Color(0xFF050505)
+val LumiDarkInk = Color(0xFFF5F5F5)
+val LumiDarkInkMuted = Color(0xFFA8A8A8)
+val LumiDarkGlassFill = Color(0xFF0A0A0A)         // Pure ultra-dark obsidian surface
+val LumiDarkGlassFillStrong = Color(0xFF111111)   // Elevated obsidian for headers, search & dialogs
+val LumiDarkGlassFillSubtle = Color(0xFF0E0E0E)
+val LumiDarkGlassBorderTop = Color(0xFF282828)    // Subtle neutral graphite border (no bright white dots)
+val LumiDarkGlassBorderBottom = Color(0xFF141414)
+val LumiDarkOutgoingBubble = Color(0xFF1F1F1F)
+val LumiDarkIncomingBubble = Color(0xFF0D0D0D)
+
+// Dark Mode translucent frosted glass used ONLY when a custom wallpaper is active
+val LumiDarkWallpaperGlassFill = Color(0x8C060606)
+val LumiDarkWallpaperGlassFillStrong = Color(0xB3090909)
+val LumiDarkWallpaperGlassFillSubtle = Color(0x700A0A0A)
+val LumiDarkWallpaperGlassBorderTop = Color(0x52FFFFFF)
+val LumiDarkWallpaperGlassBorderBottom = Color(0x22FFFFFF)
+val LumiDarkWallpaperOutgoingBubble = Color(0xB81E1E24)
+val LumiDarkWallpaperIncomingBubble = Color(0x940A0A0E)
 
 // Semantic Status
 val LumiEmeraldLight = Color(0xFF0F9D7A)
 val LumiEmeraldDark = Color(0xFF4ADE80)
 val LumiAmberLight = Color(0xFFD97706)
-val LumiAmberDark = Color(0xFFFCD34D)
+val LumiAmberDark = Color(0xFFF59E0B)
 val LumiRoseLight = Color(0xFFDC2626)
-val LumiRoseDark = Color(0xFFFCA5A5)
+val LumiRoseDark = Color(0xFFEF4444)
 
 // Soft Avatar Tints
 val AvatarPalette = listOf(

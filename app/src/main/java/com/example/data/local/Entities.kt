@@ -59,3 +59,9 @@ data class ScheduledSmsEntity(
     val requireConfirmation: Boolean = true,
     val status: String = "SCHEDULED"
 )
+
+@Entity(tableName = "deleted_message_tombstones")
+data class DeletedMessageTombstoneEntity(
+    @PrimaryKey val dedupKey: String,
+    val deletedAtMillis: Long = System.currentTimeMillis()
+)

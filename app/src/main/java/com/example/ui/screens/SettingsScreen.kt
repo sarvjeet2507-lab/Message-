@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -55,11 +57,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,17 +77,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.Wallpaper
 import com.example.R
 import com.example.sms.NotificationHelper
+import com.example.data.model.AppWallpaper
 import com.example.data.model.ThemeMode
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LumiBrandMark
+import com.example.ui.components.WallpaperGallerySection
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
 private enum class SettingsCategory(val title: String) {
     MESSAGING("Messaging & SIM"),
-    APPEARANCE("Appearance & Display"),
+    THEMES("Themes & Wallpapers"),
+    APPEARANCE("Display & Icon"),
     NOTIFICATIONS("Notifications"),
     PRIVACY("Privacy & Safety"),
     STORAGE("Storage & Data")
@@ -115,7 +123,7 @@ fun SettingsScreen(
         runCatching { SettingsCategory.valueOf(name) }.getOrNull()
     }
 
-    val spamCount = conversations.count { it.isSpam }
+    val spamCount = remember(conversations) { conversations.count { it.isSpam } }
 
     BackHandler(enabled = activeCategory != null) {
         activeCategoryName = null
@@ -232,14 +240,25 @@ fun SettingsScreen(
 
                                 val themeLabel = when (settings.themeMode) {
                                     ThemeMode.LIGHT -> "Light"
-                                    ThemeMode.DARK -> "Dark"
+                                    ThemeMode.DARK -> "Ultra-Dark"
                                     ThemeMode.SYSTEM -> "System"
                                 }
+                                val activeWallpaper = AppWallpaper.fromId(settings.wallpaperId)
+                                SettingsNavRow(
+                                    icon = Icons.Rounded.Wallpaper,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    title = SettingsCategory.THEMES.title,
+                                    subtitle = "$themeLabel • ${activeWallpaper.title}",
+                                    onClick = { activeCategoryName = SettingsCategory.THEMES.name },
+                                    testTag = "settings_category_themes"
+                                )
+                                GlassDivider()
+
                                 SettingsNavRow(
                                     icon = Icons.Rounded.Palette,
-                                    tint = MaterialTheme.colorScheme.secondary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     title = SettingsCategory.APPEARANCE.title,
-                                    subtitle = "$themeLabel • ${displayStatus.currentTargetHz.toInt()} Hz target",
+                                    subtitle = "${displayStatus.currentTargetHz.toInt()} Hz target • Header icon",
                                     onClick = { activeCategoryName = SettingsCategory.APPEARANCE.name },
                                     testTag = "settings_category_appearance"
                                 )
@@ -431,8 +450,8 @@ fun SettingsScreen(
                                 }
                             }
 
-                            SettingsCategory.APPEARANCE -> {
-                                item(key = "cat_theme") {
+                            SettingsCategory.THEMES -> {
+                                item(key = "cat_themes_mode") {
                                     SectionLabel("THEME MODE")
                                     GlassCard(
                                         shape = RoundedCornerShape(24.dp),
@@ -461,7 +480,11 @@ fun SettingsScreen(
                                                             color = MaterialTheme.colorScheme.onSurface
                                                         )
                                                         Text(
-                                                            "Follow Android display theme",
+                                                            if (glass.isDark && !glass.hasCustomWallpaper) {
+                                                                "Pure Ultra-Dark (#000000) active"
+                                                            } else {
+                                                                "Follow Android display theme"
+                                                            },
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = glass.mutedInk
                                                         )
@@ -484,47 +507,72 @@ fun SettingsScreen(
                                             ) {
                                                 val choices = listOf(
                                                     Triple(ThemeMode.LIGHT, "Light", Icons.Rounded.LightMode),
-                                                    Triple(ThemeMode.DARK, "Dark", Icons.Rounded.DarkMode),
+                                                    Triple(ThemeMode.DARK, "Ultra-Dark", Icons.Rounded.DarkMode),
                                                     Triple(ThemeMode.SYSTEM, "System", Icons.Rounded.BrightnessAuto)
                                                 )
                                                 choices.forEach { (mode, label, icon) ->
                                                     val selected = settings.themeMode == mode
-                                                    FilterChip(
-                                                        selected = selected,
+                                                    val bgColor = when {
+                                                        selected && glass.isDark -> Color(0xFF262626)
+                                                        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                        else -> glass.glassFillSubtle
+                                                    }
+                                                    val borderColor = when {
+                                                        selected && glass.isDark -> Color(0xFF525252)
+                                                        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                                        else -> glass.borderTop.copy(alpha = 0.65f)
+                                                    }
+                                                    val contentColor = when {
+                                                        selected && glass.isDark -> Color(0xFFE4E4E7)
+                                                        selected -> MaterialTheme.colorScheme.primary
+                                                        else -> MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                    Surface(
                                                         onClick = { viewModel.setThemeMode(mode) },
-                                                        leadingIcon = {
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = bgColor,
+                                                        border = BorderStroke(1.dp, borderColor),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .heightIn(min = 48.dp)
+                                                            .testTag("theme_mode_${mode.name.lowercase()}")
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
                                                             Icon(
                                                                 imageVector = icon,
                                                                 contentDescription = null,
-                                                                modifier = Modifier.size(16.dp)
+                                                                tint = if (selected) contentColor else glass.mutedInk,
+                                                                modifier = Modifier.size(18.dp)
                                                             )
-                                                        },
-                                                        label = { Text(label) },
-                                                        shape = RoundedCornerShape(14.dp),
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = glass.glassFillSubtle,
-                                                            labelColor = MaterialTheme.colorScheme.onSurface,
-                                                            iconColor = glass.mutedInk,
-                                                            selectedContainerColor = if (glass.isDark) Color(0x47FFFFFF) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                                            selectedLabelColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary,
-                                                            selectedLeadingIconColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
-                                                        ),
-                                                        border = FilterChipDefaults.filterChipBorder(
-                                                            enabled = true,
-                                                            selected = selected,
-                                                            borderColor = glass.borderTop.copy(alpha = 0.65f),
-                                                            selectedBorderColor = if (glass.isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                                        ),
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .testTag("theme_mode_${mode.name.lowercase()}")
-                                                    )
+                                                            Text(
+                                                                text = label,
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                color = contentColor,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
 
+                                item(key = "cat_wallpapers_gallery") {
+                                    WallpaperGallerySection(
+                                        selectedWallpaperId = settings.wallpaperId,
+                                        onSelectWallpaper = { wp ->
+                                            viewModel.setWallpaper(wp.id)
+                                        }
+                                    )
+                                }
+                            }
+
+                            SettingsCategory.APPEARANCE -> {
                                 item(key = "cat_display_perf") {
                                     SectionLabel("DISPLAY & PERFORMANCE")
                                     GlassCard(

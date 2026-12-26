@@ -82,6 +82,27 @@ interface LumiDao {
     @Query("DELETE FROM cached_messages WHERE deletedAtMillis IS NOT NULL AND deletedAtMillis <= :cutoffMillis")
     suspend fun purgeExpiredDeletedMessages(cutoffMillis: Long): Int
 
+    @Query("SELECT COUNT(*) FROM cached_messages")
+    suspend fun getTotalMessageCount(): Int
+
+    @Query("SELECT MAX(timestamp) FROM cached_messages")
+    suspend fun getLatestMessageTimestamp(): Long?
+
+    @Query("SELECT dedupKey FROM cached_messages WHERE deletedAtMillis IS NOT NULL")
+    suspend fun getSoftDeletedDedupKeys(): List<String>
+
+    @Query("SELECT dedupKey FROM cached_messages WHERE deletedAtMillis IS NOT NULL AND deletedAtMillis <= :cutoffMillis")
+    suspend fun getExpiredDeletedDedupKeys(cutoffMillis: Long): List<String>
+
+    @Query("SELECT dedupKey FROM deleted_message_tombstones")
+    suspend fun getAllTombstoneKeys(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTombstone(tombstone: DeletedMessageTombstoneEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTombstones(tombstones: List<DeletedMessageTombstoneEntity>)
+
     // Scheduled SMS
     @Query("SELECT * FROM scheduled_sms ORDER BY scheduledAtMillis ASC")
     fun observeScheduledSms(): Flow<List<ScheduledSmsEntity>>

@@ -43,6 +43,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.model.AppTab
+import com.example.data.model.AppWallpaper
 import com.example.sms.NotificationHelper
 import com.example.ui.components.DefaultSmsPromptDialog
 import com.example.ui.components.FloatingLiquidDock
@@ -101,7 +102,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            LumiTheme(themeMode = settings.themeMode) {
+            LumiTheme(
+                themeMode = settings.themeMode,
+                wallpaper = AppWallpaper.fromId(settings.wallpaperId)
+            ) {
                 LumiAppRoot(
                     viewModel = viewModel,
                     initialDeepLinkAddress = deepLinkAddress,
@@ -203,14 +207,21 @@ fun LumiAppRoot(
     val currentRoute = navBackStackEntry?.destination?.route
 
     val unreadInboxCount = remember(conversations) {
-        conversations.filter { !it.isBlocked && !it.isSpam && it.hasIncomingMessage }.sumOf { it.unreadCount }
+        conversations.sumOf { conv ->
+            if (!conv.isBlocked && !conv.isSpam && conv.hasIncomingMessage) conv.unreadCount else 0
+        }
     }
 
     val selectedTab = remember(currentRoute) {
         AppTab.entries.firstOrNull { it.route == currentRoute } ?: AppTab.INBOX
     }
 
-    val showDock = currentRoute in setOf(Routes.INBOX, Routes.CHATS, Routes.CONTACTS, Routes.SETTINGS)
+    val showDock = remember(currentRoute) {
+        currentRoute == Routes.INBOX ||
+            currentRoute == Routes.CHATS ||
+            currentRoute == Routes.CONTACTS ||
+            currentRoute == Routes.SETTINGS
+    }
 
     // Official Android RoleManager.ROLE_SMS launcher
     val defaultSmsLauncher = rememberLauncherForActivityResult(

@@ -9,11 +9,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.example.data.model.AppWallpaper
 import com.example.data.model.ThemeMode
 
 @Immutable
 data class LumiGlassPalette(
     val isDark: Boolean,
+    val hasCustomWallpaper: Boolean = false,
     val glassFill: Color,
     val glassFillStrong: Color,
     val glassFillSubtle: Color,
@@ -32,12 +34,13 @@ data class LumiGlassPalette(
 
 private val LightGlassPalette = LumiGlassPalette(
     isDark = false,
+    hasCustomWallpaper = false,
     glassFill = LumiLightGlassFill,
     glassFillStrong = LumiLightGlassFillStrong,
     glassFillSubtle = LumiLightGlassFillSubtle,
     borderTop = LumiLightGlassBorderTop,
     borderBottom = LumiLightGlassBorderBottom,
-    specularSheen = Color(0x85FFFFFF),
+    specularSheen = Color(0x8AFFFFFF),
     dockActivePill = Color(0x281D6CE5),
     incomingBubble = LumiLightIncomingBubble,
     outgoingBubble = LumiLightOutgoingBubble,
@@ -48,25 +51,52 @@ private val LightGlassPalette = LumiGlassPalette(
     scrim = Color(0x240F172A)
 )
 
-private val DarkGlassPalette = LumiGlassPalette(
+private val LightWallpaperGlassPalette = LightGlassPalette.copy(
+    hasCustomWallpaper = true,
+    glassFill = Color(0x9CFFFFFF),
+    glassFillStrong = Color(0xBEFFFFFF),
+    glassFillSubtle = Color(0x7CFFFFFF),
+    incomingBubble = Color(0xB8FFFFFF),
+    outgoingBubble = Color(0xC21D6CE5)
+)
+
+// Pure Ultra-Dark AMOLED Glass: zero white dots, zero aurora colors
+private val UltraDarkGlassPalette = LumiGlassPalette(
     isDark = true,
+    hasCustomWallpaper = false,
     glassFill = LumiDarkGlassFill,
     glassFillStrong = LumiDarkGlassFillStrong,
     glassFillSubtle = LumiDarkGlassFillSubtle,
     borderTop = LumiDarkGlassBorderTop,
     borderBottom = LumiDarkGlassBorderBottom,
-    specularSheen = Color(0x33FFFFFF),
-    dockActivePill = Color(0x42FFFFFF),
+    specularSheen = Color.Transparent,
+    dockActivePill = Color(0xFF1A1A1A),
     incomingBubble = LumiDarkIncomingBubble,
     outgoingBubble = LumiDarkOutgoingBubble,
     mutedInk = LumiDarkInkMuted,
     success = LumiEmeraldDark,
     warning = LumiAmberDark,
     danger = LumiRoseDark,
-    scrim = Color(0x7A020617)
+    scrim = Color(0xCC000000)
+)
+
+// Translucent obsidian blurred-glass palette used when user picks a custom wallpaper in Dark Mode
+private val DarkWallpaperGlassPalette = UltraDarkGlassPalette.copy(
+    hasCustomWallpaper = true,
+    glassFill = LumiDarkWallpaperGlassFill,
+    glassFillStrong = LumiDarkWallpaperGlassFillStrong,
+    glassFillSubtle = LumiDarkWallpaperGlassFillSubtle,
+    borderTop = LumiDarkWallpaperGlassBorderTop,
+    borderBottom = LumiDarkWallpaperGlassBorderBottom,
+    specularSheen = Color(0x14FFFFFF),
+    dockActivePill = Color(0x40FFFFFF),
+    incomingBubble = LumiDarkWallpaperIncomingBubble,
+    outgoingBubble = LumiDarkWallpaperOutgoingBubble,
+    mutedInk = Color(0xFFD4D4D8)
 )
 
 val LocalLumiGlass = staticCompositionLocalOf { LightGlassPalette }
+val LocalLumiWallpaper = staticCompositionLocalOf { AppWallpaper.DEFAULT }
 
 private val LightColorScheme = lightColorScheme(
     primary = LumiAzureLight,
@@ -93,30 +123,31 @@ private val LightColorScheme = lightColorScheme(
 
 private val DarkColorScheme = darkColorScheme(
     primary = LumiAzureDark,
-    onPrimary = Color(0xFF071A38),
-    primaryContainer = Color(0xFF173664),
-    onPrimaryContainer = Color(0xFFD6E6FF),
-    secondary = LumiCyanHighlight,
-    onSecondary = Color(0xFF042230),
-    secondaryContainer = Color(0xFF10364B),
-    onSecondaryContainer = Color(0xFFCFF2FF),
+    onPrimary = Color(0xFF050505),
+    primaryContainer = Color(0xFF1A1A1A),
+    onPrimaryContainer = Color(0xFFF5F5F5),
+    secondary = Color(0xFFD4D4D8),
+    onSecondary = Color(0xFF050505),
+    secondaryContainer = Color(0xFF141414),
+    onSecondaryContainer = Color(0xFFE4E4E7),
     tertiary = LumiEmeraldDark,
     onTertiary = Color(0xFF022C22),
     background = LumiDarkBg,
     onBackground = LumiDarkInk,
     surface = LumiDarkSurface,
     onSurface = LumiDarkInk,
-    surfaceVariant = Color(0xFF1A273B),
+    surfaceVariant = Color(0xFF121212),
     onSurfaceVariant = LumiDarkInkMuted,
-    outline = Color(0xFF2B3C56),
-    outlineVariant = Color(0xFF1E2D45),
+    outline = Color(0xFF262626),
+    outlineVariant = Color(0xFF181818),
     error = LumiRoseDark,
-    onError = Color(0xFF3E0A0A)
+    onError = Color(0xFF1C0505)
 )
 
 @Composable
 fun LumiTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    wallpaper: AppWallpaper = AppWallpaper.DEFAULT,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -124,10 +155,19 @@ fun LumiTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    val hasCustomWallpaper = wallpaper != AppWallpaper.DEFAULT
     val colors = if (isDark) DarkColorScheme else LightColorScheme
-    val glass = if (isDark) DarkGlassPalette else LightGlassPalette
+    val glass = when {
+        isDark && hasCustomWallpaper -> DarkWallpaperGlassPalette
+        isDark -> UltraDarkGlassPalette
+        hasCustomWallpaper -> LightWallpaperGlassPalette
+        else -> LightGlassPalette
+    }
 
-    CompositionLocalProvider(LocalLumiGlass provides glass) {
+    CompositionLocalProvider(
+        LocalLumiGlass provides glass,
+        LocalLumiWallpaper provides wallpaper
+    ) {
         MaterialTheme(
             colorScheme = colors,
             typography = LumiTypography,

@@ -36,8 +36,8 @@ import kotlin.math.abs
 
 object NotificationHelper {
 
-    const val CHANNEL_SMS = "lumi_incoming_sms"
-    const val CHANNEL_SMS_NO_VIB = "lumi_incoming_sms_no_vib"
+    const val CHANNEL_SMS = "lumi_incoming_sms_v2"
+    const val CHANNEL_SMS_NO_VIB = "lumi_incoming_sms_no_vib_v2"
     const val CHANNEL_SPAM = "lumi_spam_sms"
     const val CHANNEL_SCHEDULED = "lumi_scheduled_sms"
     const val EXTRA_OPEN_ADDRESS = "extra_open_address"

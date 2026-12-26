@@ -17,6 +17,7 @@ import com.example.data.model.SimCardInfo
 import com.example.data.model.SmsMessage
 import com.example.data.model.ThemeMode
 import com.example.sms.NotificationHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,10 +25,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PermissionSnapshot(
     val isDefaultSmsApp: Boolean = false,
@@ -65,6 +69,9 @@ class LumiViewModel(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    private val _isConversationsLoaded = MutableStateFlow(false)
+    val isConversationsLoaded: StateFlow<Boolean> = _isConversationsLoaded.asStateFlow()
+
     val settings: StateFlow<LumiSettings> = container.preferences.settings.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -74,11 +81,12 @@ class LumiViewModel(
     val allConversations: StateFlow<List<Conversation>> = container.messageRepository
         .observeConversations(
             contactsFlow = _contacts,
-            spamProtectorEnabledFlow = settings.map { it.spamProtectorEnabled }
+            spamProtectorEnabledFlow = settings.map { it.spamProtectorEnabled }.distinctUntilChanged()
         )
+        .onEach { _isConversationsLoaded.value = true }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.Eagerly,
             initialValue = emptyList()
         )
 
@@ -86,7 +94,7 @@ class LumiViewModel(
         .observeBlockedNumbers()
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.Eagerly,
             initialValue = emptyList()
         )
 
@@ -94,7 +102,7 @@ class LumiViewModel(
         .observeScheduledSms()
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.Eagerly,
             initialValue = emptyList()
         )
 
@@ -102,7 +110,7 @@ class LumiViewModel(
         .observeRecentlyDeleted()
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
+            started = SharingStarted.Eagerly,
             initialValue = emptyList()
         )
 
@@ -119,6 +127,7 @@ class LumiViewModel(
     private var lastContactsLoadAtMillis: Long = 0L
 
     private var hasLoadedContactsThisSession: Boolean = false
+    private var lastContactsPermissionGranted: Boolean = false
     private var initialSyncAttemptedThisSession: Boolean = false
 
     init {
@@ -138,8 +147,17 @@ class LumiViewModel(
             hasNotifications = NotificationHelper.hasNotificationPermission(appContext),
             hasTelephonyHardware = container.smsEngine.hasTelephonyHardware()
         )
-        _permissions.value = snapshot
-        _simCards.value = container.smsEngine.getActiveSimCards()
+        if (_permissions.value != snapshot) {
+            _permissions.value = snapshot
+        }
+
+        // Load SIM cards off the Main thread so app open & resume never stall UI frames.
+        viewModelScope.launch(Dispatchers.IO) {
+            val cards = container.smsEngine.getActiveSimCards()
+            if (_simCards.value != cards) {
+                _simCards.value = cards
+            }
+        }
 
         val now = System.currentTimeMillis()
         if (forceSync) {
@@ -147,19 +165,39 @@ class LumiViewModel(
                 container.messageRepository.purgeExpiredDeletedMessages(now)
             }
         }
-        if (snapshot.hasContacts && (forceSync || !hasLoadedContactsThisSession || now - lastContactsLoadAtMillis > CONTACTS_COOLDOWN_MS)) {
+
+        val contactsPermissionJustGranted = snapshot.hasContacts && !lastContactsPermissionGranted
+        lastContactsPermissionGranted = snapshot.hasContacts
+        if (snapshot.hasContacts && (forceSync || contactsPermissionJustGranted || !hasLoadedContactsThisSession)) {
             loadContacts()
         }
-        // Only auto-import from the system SMS provider once on first setup (never on every app open/resume).
+
+        // Never auto-reload old SMS history on every app open/resume.
+        // Only run a one-time initial import on true first setup when the cache is empty.
         if (snapshot.hasReadSms) {
             if (forceSync) {
-                syncSmsFromProvider(markInitialComplete = true, showSuccessMessage = true)
+                syncSmsFromProvider(
+                    markInitialComplete = true,
+                    showSuccessMessage = true,
+                    incrementalOnly = true
+                )
             } else if (!initialSyncAttemptedThisSession) {
                 initialSyncAttemptedThisSession = true
                 viewModelScope.launch {
                     val current = container.preferences.settings.first()
-                    if (!current.hasCompletedInitialSmsSync) {
-                        syncSmsFromProvider(markInitialComplete = true, showSuccessMessage = false)
+                    if (current.hasCompletedInitialSmsSync) return@launch
+                    val existingCount = container.messageRepository.getTotalMessageCount()
+                    if (existingCount > 0) {
+                        // Upgraded install already has local history: lock watermark immediately so old SMS never reload.
+                        val latestTs = container.messageRepository.getLatestMessageTimestamp()
+                            .coerceAtLeast(System.currentTimeMillis())
+                        container.preferences.markInitialSmsSyncCompleted(true, latestTs)
+                    } else {
+                        syncSmsFromProvider(
+                            markInitialComplete = true,
+                            showSuccessMessage = false,
+                            incrementalOnly = false
+                        )
                     }
                 }
             }
@@ -194,7 +232,9 @@ class LumiViewModel(
         viewModelScope.launch {
             val result = container.contactsRepository.loadDeviceContacts()
             result.onSuccess { list ->
-                _contacts.value = list
+                if (_contacts.value != list) {
+                    _contacts.value = list
+                }
                 _contactsError.value = null
                 hasLoadedContactsThisSession = true
                 lastContactsLoadAtMillis = System.currentTimeMillis()
@@ -206,29 +246,41 @@ class LumiViewModel(
 
     fun syncSmsFromProvider(
         markInitialComplete: Boolean = true,
-        showSuccessMessage: Boolean = false
+        showSuccessMessage: Boolean = false,
+        incrementalOnly: Boolean = true
     ) {
         if (_isSyncing.value) return
         viewModelScope.launch {
             _isSyncing.value = true
-            val result = container.messageRepository.syncFromTelephonyProvider()
-            result.onSuccess { addedCount ->
-                lastSmsSyncAtMillis = System.currentTimeMillis()
-                if (markInitialComplete) {
-                    container.preferences.markInitialSmsSyncCompleted(true)
-                }
-                if (showSuccessMessage) {
-                    val msg = if (addedCount > 0) {
-                        "Synced $addedCount new message(s) from device."
+            try {
+                val current = container.preferences.settings.first()
+                val sinceTimestamp = if (incrementalOnly) current.lastSmsSyncTimestamp else 0L
+                val syncStartedAt = System.currentTimeMillis()
+                val result = container.messageRepository.syncFromTelephonyProvider(sinceTimestamp = sinceTimestamp)
+                result.onSuccess { addedCount ->
+                    lastSmsSyncAtMillis = syncStartedAt
+                    val latestTs = withContext(Dispatchers.IO) {
+                        container.messageRepository.getLatestMessageTimestamp()
+                    }.coerceAtLeast(syncStartedAt)
+                    if (markInitialComplete) {
+                        container.preferences.markInitialSmsSyncCompleted(true, latestTs)
                     } else {
-                        "Messages are already up to date."
+                        container.preferences.setLastSmsSyncTimestamp(latestTs)
                     }
-                    _events.emit(msg)
+                    if (showSuccessMessage) {
+                        val msg = if (addedCount > 0) {
+                            "Synced $addedCount new message(s) from device."
+                        } else {
+                            "Messages are already up to date."
+                        }
+                        _events.emit(msg)
+                    }
+                }.onFailure { err ->
+                    _events.emit(err.message ?: "Unable to read SMS history.")
                 }
-            }.onFailure { err ->
-                _events.emit(err.message ?: "Unable to read SMS history.")
+            } finally {
+                _isSyncing.value = false
             }
-            _isSyncing.value = false
         }
     }
 
@@ -466,6 +518,14 @@ class LumiViewModel(
 
     fun setUsePhoneDefaultHeaderIcon(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setUsePhoneDefaultHeaderIcon(enabled) }
+    }
+
+    fun setWallpaper(wallpaperId: String) {
+        viewModelScope.launch {
+            container.preferences.setWallpaper(wallpaperId)
+            val label = com.example.data.model.AppWallpaper.fromId(wallpaperId).title
+            _events.emit("Wallpaper applied: $label")
+        }
     }
 
     companion object {
