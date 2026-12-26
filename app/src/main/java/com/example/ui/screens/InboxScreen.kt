@@ -307,19 +307,22 @@ fun InboxScreen(
         }
 
         // Soft white transparent dynamic glass New Message floating button
-        val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
-        val fabFill = remember(glass.isDark, glass.hasCustomWallpaper) {
+        val isHighDark = glass.isHighDark
+        val fabFill = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.glassFillStrong) {
             when {
-                isPureUltraDark -> Brush.verticalGradient(listOf(Color(0xFF141414), Color(0xFF0A0A0A)))
+                isHighDark -> Brush.verticalGradient(listOf(Color(0xFF141418), Color(0xFF0A0A0D)))
+                glass.isDark && !glass.hasCustomWallpaper -> Brush.verticalGradient(
+                    listOf(glass.glassFillStrong, glass.glassFill)
+                )
                 glass.isDark -> Brush.verticalGradient(listOf(Color(0xB816161C), Color(0xCF08080C)))
                 else -> Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xBDEDF5FF)))
             }
         }
-        val fabBorder = remember(glass.isDark, glass.hasCustomWallpaper) {
+        val fabBorder = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
             Brush.linearGradient(
                 when {
-                    isPureUltraDark -> listOf(Color(0xFF333333), Color(0xFF1F1F1F), Color(0xFF333333))
-                    glass.isDark -> listOf(Color(0x52FFFFFF), Color(0x24FFFFFF), Color(0x3DFFFFFF))
+                    isHighDark -> listOf(Color(0xFF33333B), Color(0xFF1F1F25), Color(0xFF33333B))
+                    glass.isDark -> listOf(glass.borderTop, glass.borderBottom, glass.borderTop)
                     else -> listOf(Color.White, Color(0xB39AB8DB), Color.White)
                 }
             )
@@ -331,13 +334,13 @@ fun InboxScreen(
                 .padding(end = 20.dp, bottom = 104.dp)
                 .height(52.dp)
                 .shadow(
-                    elevation = if (isPureUltraDark) 8.dp else if (glass.isDark) 16.dp else 12.dp,
+                    elevation = if (isHighDark) 8.dp else if (glass.isDark) 14.dp else 12.dp,
                     shape = RoundedCornerShape(22.dp),
                     ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x241D4E89),
                     spotColor = if (glass.isDark) Color.Transparent else Color(0x221D4E89)
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .background(if (glass.isDark) Color(0xFF080808).copy(alpha = if (isPureUltraDark) 1f else 0.45f) else Color.Transparent)
+                .background(if (glass.isDark) glass.glassFill.copy(alpha = if (isHighDark) 1f else 0.55f) else Color.Transparent)
                 .background(fabFill)
                 .border(1.3.dp, fabBorder, RoundedCornerShape(22.dp))
                 .clickable(

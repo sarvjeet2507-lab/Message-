@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppWallpaper
+import com.example.data.model.DarkModeLevel
 import com.example.data.model.LumiSettings
 import com.example.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,7 @@ class LumiPreferences(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DARK_MODE_LEVEL = stringPreferencesKey("dark_mode_level")
         val SPAM_PROTECTOR_ENABLED = booleanPreferencesKey("spam_protector_enabled")
         val HIDE_NOTIFICATION_PREVIEWS = booleanPreferencesKey("hide_notification_previews")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
@@ -39,8 +41,10 @@ class LumiPreferences(private val context: Context) {
     val settings: Flow<LumiSettings> = context.lumiDataStore.data.map { prefs ->
         val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
         val themeMode = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.SYSTEM)
+        val darkLevel = DarkModeLevel.fromName(prefs[Keys.DARK_MODE_LEVEL])
         LumiSettings(
             themeMode = themeMode,
+            darkModeLevel = darkLevel,
             spamProtectorEnabled = prefs[Keys.SPAM_PROTECTOR_ENABLED] ?: true,
             hideNotificationPreviews = prefs[Keys.HIDE_NOTIFICATION_PREVIEWS] ?: false,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
@@ -59,6 +63,10 @@ class LumiPreferences(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.lumiDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setDarkModeLevel(level: DarkModeLevel) {
+        context.lumiDataStore.edit { it[Keys.DARK_MODE_LEVEL] = level.name }
     }
 
     suspend fun setSpamProtectorEnabled(enabled: Boolean) {

@@ -710,28 +710,30 @@ fun ConversationScreen(
                 }
             }
 
-            val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
-            val composerGlassFill = remember(glass.isDark, glass.hasCustomWallpaper) {
+            val isHighDark = glass.isHighDark
+            val composerGlassFill = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.glassFillStrong, glass.glassFill) {
                 when {
-                    isPureUltraDark -> Brush.verticalGradient(listOf(Color(0xFF0E0E0E), Color(0xFF080808)))
+                    isHighDark -> Brush.verticalGradient(listOf(Color(0xFF0E0E12), Color(0xFF08080B)))
+                    glass.isDark && !glass.hasCustomWallpaper -> Brush.verticalGradient(listOf(glass.glassFillStrong, glass.glassFill))
                     glass.isDark -> Brush.verticalGradient(listOf(Color(0x99121216), Color(0xBA06060A)))
                     else -> Brush.verticalGradient(listOf(Color(0xD2FFFFFF), Color(0xA6F2F7FF)))
                 }
             }
-            val composerGlassBorder = remember(glass.isDark, glass.hasCustomWallpaper) {
+            val composerGlassBorder = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
                 Brush.linearGradient(
                     when {
-                        isPureUltraDark -> listOf(Color(0xFF2E2E2E), Color(0xFF1C1C1C), Color(0xFF2E2E2E))
-                        glass.isDark -> listOf(Color(0x47FFFFFF), Color(0x20FFFFFF), Color(0x38FFFFFF))
+                        isHighDark -> listOf(Color(0xFF2E2E35), Color(0xFF1C1C22), Color(0xFF2E2E35))
+                        glass.isDark -> listOf(glass.borderTop, glass.borderBottom, glass.borderTop)
                         else -> listOf(Color.White, Color(0xB3A5C0DF), Color.White)
                     }
                 )
             }
-            val composerPrimaryInk = if (glass.isDark) Color(0xFFF5F5F5) else Color(0xFF0F1A2A)
-            val composerMutedInk = if (glass.isDark) Color(0xFFB4B4B8) else Color(0xFF475971)
-            val composerOrbFill = remember(glass.isDark, glass.hasCustomWallpaper) {
+            val composerPrimaryInk = if (glass.isDark) Color(0xFFF5F5F7) else Color(0xFF0F1A2A)
+            val composerMutedInk = if (glass.isDark) glass.mutedInk else Color(0xFF475971)
+            val composerOrbFill = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.glassFillStrong) {
                 when {
-                    isPureUltraDark -> Brush.verticalGradient(listOf(Color(0xFF222222), Color(0xFF141414)))
+                    isHighDark -> Brush.verticalGradient(listOf(Color(0xFF222228), Color(0xFF141418)))
+                    glass.isDark && !glass.hasCustomWallpaper -> Brush.verticalGradient(listOf(glass.glassFillStrong, glass.glassFill))
                     glass.isDark -> Brush.verticalGradient(listOf(Color(0x4DFFFFFF), Color(0x2BFFFFFF)))
                     else -> Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xD0F0F6FF)))
                 }
@@ -749,7 +751,7 @@ fun ConversationScreen(
                             spotColor = if (glass.isDark) Color.Transparent else Color(0x1A1D4E89)
                         )
                         .clip(RoundedCornerShape(28.dp))
-                        .background(if (glass.isDark) Color(0xFF060606).copy(alpha = if (isPureUltraDark) 1f else 0.45f) else Color(0x66FFFFFF))
+                        .background(if (glass.isDark) glass.glassFill.copy(alpha = if (isHighDark) 1f else 0.65f) else Color(0x66FFFFFF))
                         .background(composerGlassFill)
                         .border(
                             width = 1.2.dp,
@@ -797,7 +799,7 @@ fun ConversationScreen(
                                 .background(composerOrbFill)
                                 .border(
                                     1.1.dp,
-                                    if (isPureUltraDark) Color(0xFF333333) else Color.White.copy(alpha = if (glass.isDark) 0.35f else 0.95f),
+                                    if (isHighDark) Color(0xFF33333B) else if (glass.isDark) glass.borderTop else Color.White.copy(alpha = 0.95f),
                                     CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -824,7 +826,7 @@ fun ConversationScreen(
                             spotColor = if (glass.isDark) Color.Transparent else Color(0x1C1D4E89)
                         )
                         .clip(RoundedCornerShape(30.dp))
-                        .background(if (glass.isDark) Color(0xFF060606).copy(alpha = if (isPureUltraDark) 1f else 0.45f) else Color(0x59FFFFFF))
+                        .background(if (glass.isDark) glass.glassFill.copy(alpha = if (isHighDark) 1f else 0.65f) else Color(0x59FFFFFF))
                         .background(composerGlassFill)
                         .border(
                             width = 1.2.dp,
@@ -975,8 +977,8 @@ fun ConversationScreen(
                                     .background(
                                         if (canSend) composerOrbFill
                                         else Brush.verticalGradient(
-                                            if (isPureUltraDark) {
-                                                listOf(Color(0xFF141414), Color(0xFF0C0C0C))
+                                            if (isHighDark) {
+                                                listOf(Color(0xFF141418), Color(0xFF0C0C10))
                                             } else {
                                                 listOf(
                                                     Color.White.copy(alpha = 0.22f),
@@ -988,7 +990,7 @@ fun ConversationScreen(
                                     .border(
                                         width = 1.2.dp,
                                         color = when {
-                                            isPureUltraDark -> if (canSend) Color(0xFF3A3A3A) else Color(0xFF1E1E1E)
+                                            isHighDark -> if (canSend) Color(0xFF3A3A44) else Color(0xFF1E1E24)
                                             glass.isDark -> Color.White.copy(alpha = if (canSend) 0.36f else 0.16f)
                                             else -> Color.White.copy(alpha = if (canSend) 0.98f else 0.35f)
                                         },
@@ -1022,7 +1024,7 @@ fun ConversationScreen(
                                     .border(
                                         width = 1.2.dp,
                                         color = when {
-                                            isPureUltraDark -> Color(0xFF333333)
+                                            isHighDark -> Color(0xFF33333B)
                                             glass.isDark -> Color.White.copy(alpha = 0.34f)
                                             else -> Color.White.copy(alpha = 0.96f)
                                         },
@@ -1245,7 +1247,7 @@ fun ConversationScreen(
 @Composable
 private fun DateSeparatorPill(label: String) {
     val glass = LocalLumiGlass.current
-    val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
+    val isHighDark = glass.isHighDark
     val pillShape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
@@ -1261,14 +1263,14 @@ private fun DateSeparatorPill(label: String) {
                 .clip(pillShape)
                 .background(
                     when {
-                        isPureUltraDark -> Color(0xFF0F0F0F)
-                        glass.isDark -> Color(0x8A0A0A0E)
+                        isHighDark -> Color(0xFF0F0F13)
+                        glass.isDark -> glass.glassFillStrong.copy(alpha = 0.86f)
                         else -> Color(0xBAFFFFFF)
                     }
                 )
                 .border(
                     width = 0.9.dp,
-                    color = if (isPureUltraDark) Color(0xFF282828) else glass.borderTop.copy(alpha = 0.78f),
+                    color = if (isHighDark) Color(0xFF282830) else glass.borderTop.copy(alpha = 0.78f),
                     shape = pillShape
                 )
                 .padding(horizontal = 13.dp, vertical = 5.dp)
@@ -1286,7 +1288,7 @@ private fun MessageBubble(
     onLongPress: () -> Unit
 ) {
     val glass = LocalLumiGlass.current
-    val isPureUltraDark = glass.isDark && !glass.hasCustomWallpaper
+    val isHighDark = glass.isHighDark
     val isOutgoing = !msg.isIncoming
     val isAudioMessage = !msg.mediaUri.isNullOrBlank() && (
         msg.body.startsWith("Voice message", ignoreCase = true) ||
@@ -1303,13 +1305,19 @@ private fun MessageBubble(
         bottomEnd = if (isOutgoing) 6.dp else 20.dp
     )
 
-    val bubbleBrush = remember(isOutgoing, glass.isDark, glass.hasCustomWallpaper, glass.outgoingBubble, glass.incomingBubble) {
+    val bubbleBrush = remember(isOutgoing, glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.outgoingBubble, glass.incomingBubble) {
         when {
-            isOutgoing && isPureUltraDark -> Brush.verticalGradient(
-                listOf(Color(0xFF232323), Color(0xFF191919))
+            isOutgoing && isHighDark -> Brush.verticalGradient(
+                listOf(Color(0xFF1D1D24), Color(0xFF131318))
             )
-            !isOutgoing && isPureUltraDark -> Brush.verticalGradient(
-                listOf(Color(0xFF0F0F0F), Color(0xFF090909))
+            !isOutgoing && isHighDark -> Brush.verticalGradient(
+                listOf(Color(0xFF0F0F14), Color(0xFF09090D))
+            )
+            isOutgoing && !glass.hasCustomWallpaper && glass.isDark -> Brush.verticalGradient(
+                listOf(glass.outgoingBubble, glass.outgoingBubble.copy(alpha = 0.90f))
+            )
+            !isOutgoing && !glass.hasCustomWallpaper && glass.isDark -> Brush.verticalGradient(
+                listOf(glass.incomingBubble, glass.incomingBubble.copy(alpha = 0.90f))
             )
             isOutgoing && glass.isDark -> Brush.verticalGradient(
                 listOf(Color(0xC227272E), Color(0xD414141A))
@@ -1326,22 +1334,22 @@ private fun MessageBubble(
         }
     }
 
-    val bubbleBorderBrush = remember(isOutgoing, glass.isDark, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
+    val bubbleBorderBrush = remember(isOutgoing, glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
         Brush.linearGradient(
             when {
-                isPureUltraDark && isOutgoing -> listOf(Color(0xFF383838), Color(0xFF222222))
-                isPureUltraDark -> listOf(Color(0xFF262626), Color(0xFF151515))
-                isOutgoing && glass.isDark -> listOf(Color(0x47FFFFFF), Color(0x1EFFFFFF))
+                isHighDark && isOutgoing -> listOf(Color(0xFF34343C), Color(0xFF202026))
+                isHighDark -> listOf(Color(0xFF24242A), Color(0xFF151519))
+                isOutgoing && glass.isDark -> listOf(glass.borderTop, glass.borderBottom)
                 isOutgoing -> listOf(Color(0x88FFFFFF), Color(0x3D93C5FD))
-                glass.isDark -> listOf(Color(0x52FFFFFF), Color(0x1EFFFFFF))
+                glass.isDark -> listOf(glass.borderTop, glass.borderBottom)
                 else -> listOf(Color.White, glass.borderBottom)
             }
         )
     }
 
-    val topSheenBrush = remember(isOutgoing, isPureUltraDark, glass.isDark) {
+    val topSheenBrush = remember(isOutgoing, isHighDark, glass.isDark) {
         val sheenColor = when {
-            isPureUltraDark -> Color.Transparent
+            isHighDark -> Color.Transparent
             isOutgoing -> Color.White.copy(alpha = if (glass.isDark) 0.10f else 0.24f)
             glass.isDark -> Color.White.copy(alpha = 0.08f)
             else -> Color.White.copy(alpha = 0.58f)
@@ -1371,7 +1379,7 @@ private fun MessageBubble(
                         onLongClick = onLongPress
                     )
             ) {
-                if (!isPureUltraDark) {
+                if (!isHighDark) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()

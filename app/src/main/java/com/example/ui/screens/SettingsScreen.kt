@@ -69,6 +69,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import android.os.Build
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -81,10 +86,12 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import com.example.R
 import com.example.sms.NotificationHelper
 import com.example.data.model.AppWallpaper
+import com.example.data.model.DarkModeLevel
 import com.example.data.model.ThemeMode
+import com.example.data.model.WallpaperCategory
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LumiBrandMark
-import com.example.ui.components.WallpaperGallerySection
+import com.example.ui.components.wallpaperGalleryItems
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
@@ -119,6 +126,7 @@ fun SettingsScreen(
     val glass = LocalLumiGlass.current
 
     var activeCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedWallpaperCategory by rememberSaveable { mutableStateOf(WallpaperCategory.ALL) }
     val activeCategory = activeCategoryName?.let { name ->
         runCatching { SettingsCategory.valueOf(name) }.getOrNull()
     }
@@ -230,7 +238,8 @@ fun SettingsScreen(
                                 }
                                 SettingsNavRow(
                                     icon = Icons.Rounded.SimCard,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = Color(0xFF2563EB),
+                                    secondaryTint = Color(0xFF38BDF8),
                                     title = SettingsCategory.MESSAGING.title,
                                     subtitle = "$simLabel • ${scheduled.size} scheduled",
                                     onClick = { activeCategoryName = SettingsCategory.MESSAGING.name },
@@ -240,15 +249,16 @@ fun SettingsScreen(
 
                                 val themeLabel = when (settings.themeMode) {
                                     ThemeMode.LIGHT -> "Light"
-                                    ThemeMode.DARK -> "Ultra-Dark"
+                                    ThemeMode.DARK -> "Dark • ${settings.darkModeLevel.label}"
                                     ThemeMode.SYSTEM -> "System"
                                 }
                                 val activeWallpaper = AppWallpaper.fromId(settings.wallpaperId)
                                 SettingsNavRow(
                                     icon = Icons.Rounded.Wallpaper,
-                                    tint = MaterialTheme.colorScheme.secondary,
+                                    tint = Color(0xFF7C3AED),
+                                    secondaryTint = Color(0xFFEC4899),
                                     title = SettingsCategory.THEMES.title,
-                                    subtitle = "$themeLabel • ${activeWallpaper.title}",
+                                    subtitle = "$themeLabel • ${activeWallpaper.title} (${AppWallpaper.entries.size} themes)",
                                     onClick = { activeCategoryName = SettingsCategory.THEMES.name },
                                     testTag = "settings_category_themes"
                                 )
@@ -256,7 +266,8 @@ fun SettingsScreen(
 
                                 SettingsNavRow(
                                     icon = Icons.Rounded.Palette,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = Color(0xFF06B6D4),
+                                    secondaryTint = Color(0xFF34D399),
                                     title = SettingsCategory.APPEARANCE.title,
                                     subtitle = "${displayStatus.currentTargetHz.toInt()} Hz target • Header icon",
                                     onClick = { activeCategoryName = SettingsCategory.APPEARANCE.name },
@@ -272,7 +283,8 @@ fun SettingsScreen(
                                 }
                                 SettingsNavRow(
                                     icon = Icons.Rounded.Notifications,
-                                    tint = glass.warning,
+                                    tint = Color(0xFFF97316),
+                                    secondaryTint = Color(0xFFFACC15),
                                     title = SettingsCategory.NOTIFICATIONS.title,
                                     subtitle = notifSummary,
                                     onClick = { activeCategoryName = SettingsCategory.NOTIFICATIONS.name },
@@ -282,7 +294,8 @@ fun SettingsScreen(
 
                                 SettingsNavRow(
                                     icon = Icons.Rounded.Shield,
-                                    tint = glass.danger,
+                                    tint = Color(0xFFE11D48),
+                                    secondaryTint = Color(0xFFFB7185),
                                     title = SettingsCategory.PRIVACY.title,
                                     subtitle = "$spamCount spam • ${blocked.size} blocked",
                                     onClick = { activeCategoryName = SettingsCategory.PRIVACY.name },
@@ -292,7 +305,8 @@ fun SettingsScreen(
 
                                 SettingsNavRow(
                                     icon = Icons.Rounded.Storage,
-                                    tint = glass.success,
+                                    tint = Color(0xFF059669),
+                                    secondaryTint = Color(0xFF2DD4BF),
                                     title = SettingsCategory.STORAGE.title,
                                     subtitle = "${recentlyDeleted.size} deleted • Backup & manual sync",
                                     onClick = { activeCategoryName = SettingsCategory.STORAGE.name },
@@ -480,8 +494,8 @@ fun SettingsScreen(
                                                             color = MaterialTheme.colorScheme.onSurface
                                                         )
                                                         Text(
-                                                            if (glass.isDark && !glass.hasCustomWallpaper) {
-                                                                "Pure Ultra-Dark (#000000) active"
+                                                            if (glass.isDark) {
+                                                                "${settings.darkModeLevel.label} dark mode active"
                                                             } else {
                                                                 "Follow Android display theme"
                                                             },
@@ -507,23 +521,23 @@ fun SettingsScreen(
                                             ) {
                                                 val choices = listOf(
                                                     Triple(ThemeMode.LIGHT, "Light", Icons.Rounded.LightMode),
-                                                    Triple(ThemeMode.DARK, "Ultra-Dark", Icons.Rounded.DarkMode),
+                                                    Triple(ThemeMode.DARK, "Dark", Icons.Rounded.DarkMode),
                                                     Triple(ThemeMode.SYSTEM, "System", Icons.Rounded.BrightnessAuto)
                                                 )
                                                 choices.forEach { (mode, label, icon) ->
                                                     val selected = settings.themeMode == mode
                                                     val bgColor = when {
-                                                        selected && glass.isDark -> Color(0xFF262626)
+                                                        selected && glass.isDark -> glass.glassFillStrong
                                                         selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                                                         else -> glass.glassFillSubtle
                                                     }
                                                     val borderColor = when {
-                                                        selected && glass.isDark -> Color(0xFF525252)
+                                                        selected && glass.isDark -> glass.borderTop
                                                         selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                                         else -> glass.borderTop.copy(alpha = 0.65f)
                                                     }
                                                     val contentColor = when {
-                                                        selected && glass.isDark -> Color(0xFFE4E4E7)
+                                                        selected && glass.isDark -> MaterialTheme.colorScheme.onSurface
                                                         selected -> MaterialTheme.colorScheme.primary
                                                         else -> MaterialTheme.colorScheme.onSurface
                                                     }
@@ -558,18 +572,111 @@ fun SettingsScreen(
                                                     }
                                                 }
                                             }
+
+                                            GlassDivider()
+
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = "DARK MODE LEVEL",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = glass.mutedInk
+                                                )
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    DarkModeLevel.entries.forEach { level ->
+                                                        val selected = settings.darkModeLevel == level
+                                                        val swatchColor = when (level) {
+                                                            DarkModeLevel.LOW -> Color(0xFF181B22)
+                                                            DarkModeLevel.MEDIUM -> Color(0xFF0E1014)
+                                                            DarkModeLevel.HIGH -> Color(0xFF020203)
+                                                        }
+                                                        val bgColor = when {
+                                                            selected && glass.isDark -> glass.glassFillStrong
+                                                            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                            else -> glass.glassFillSubtle
+                                                        }
+                                                        val borderColor = when {
+                                                            selected && glass.isDark -> glass.borderTop
+                                                            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                                            else -> glass.borderTop.copy(alpha = 0.55f)
+                                                        }
+                                                        val labelColor = when {
+                                                            selected && glass.isDark -> MaterialTheme.colorScheme.onSurface
+                                                            selected -> MaterialTheme.colorScheme.primary
+                                                            else -> MaterialTheme.colorScheme.onSurface
+                                                        }
+                                                        Surface(
+                                                            onClick = {
+                                                                viewModel.setDarkModeLevel(level)
+                                                                if (settings.themeMode == ThemeMode.LIGHT) {
+                                                                    viewModel.setThemeMode(ThemeMode.DARK)
+                                                                }
+                                                            },
+                                                            shape = RoundedCornerShape(16.dp),
+                                                            color = bgColor,
+                                                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .heightIn(min = 48.dp)
+                                                                .testTag("dark_level_${level.name.lowercase()}")
+                                                        ) {
+                                                            Column(
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                            ) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(18.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(swatchColor)
+                                                                        .border(
+                                                                            width = 1.dp,
+                                                                            color = if (selected) {
+                                                                                MaterialTheme.colorScheme.primary
+                                                                            } else {
+                                                                                Color.White.copy(alpha = 0.35f)
+                                                                            },
+                                                                            shape = CircleShape
+                                                                        )
+                                                                )
+                                                                Text(
+                                                                    text = "Level ${level.levelNumber}",
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontWeight = FontWeight.Bold
+                                                                    ),
+                                                                    color = labelColor,
+                                                                    maxLines = 1
+                                                                )
+                                                                Text(
+                                                                    text = level.shortLabel,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = if (selected) labelColor else glass.mutedInk,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
 
-                                item(key = "cat_wallpapers_gallery") {
-                                    WallpaperGallerySection(
-                                        selectedWallpaperId = settings.wallpaperId,
-                                        onSelectWallpaper = { wp ->
-                                            viewModel.setWallpaper(wp.id)
-                                        }
-                                    )
-                                }
+                                wallpaperGalleryItems(
+                                    selectedCategory = selectedWallpaperCategory,
+                                    onSelectCategory = { selectedWallpaperCategory = it },
+                                    selectedWallpaperId = settings.wallpaperId,
+                                    onSelectWallpaper = { wp ->
+                                        viewModel.setWallpaper(wp.id)
+                                    }
+                                )
                             }
 
                             SettingsCategory.APPEARANCE -> {
@@ -877,23 +984,173 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun SettingsIconBadge(icon: ImageVector, tint: Color) {
+private fun SettingsIconBadge(
+    icon: ImageVector,
+    tint: Color,
+    secondaryTint: Color = tint
+) {
     val glass = LocalLumiGlass.current
+    val shape = RoundedCornerShape(14.dp)
+    val shadowElevation = when {
+        glass.isHighDark -> 6.dp
+        glass.isDark -> 8.dp
+        else -> 9.dp
+    }
+    val glowAlpha = when {
+        glass.isHighDark -> 0.50f
+        glass.isDark -> 0.56f
+        else -> 0.36f
+    }
+    // Deep extruded 3D base pedestal color
+    val basePedestalColor = remember(tint) {
+        Color(
+            red = (tint.red * 0.45f).coerceIn(0f, 1f),
+            green = (tint.green * 0.45f).coerceIn(0f, 1f),
+            blue = (tint.blue * 0.52f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+    }
+
     Box(
         modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(if (glass.isDark) Color(0x2EFFFFFF) else Color(0xB8FFFFFF))
-            .background(tint.copy(alpha = if (glass.isDark) 0.18f else 0.10f))
-            .border(1.dp, glass.borderTop.copy(alpha = if (glass.isDark) 0.60f else 0.90f), CircleShape),
+            .size(44.dp)
+            .shadow(
+                elevation = shadowElevation,
+                shape = shape,
+                ambientColor = tint.copy(alpha = glowAlpha),
+                spotColor = secondaryTint.copy(alpha = glowAlpha)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(19.dp)
+        // Extruded 3D bottom lip for tangible physical thickness
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 3.dp)
+                .clip(shape)
+                .background(basePedestalColor)
         )
+
+        // Elevated colorful 3D glass cushion face
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 2.5.dp)
+                .clip(shape),
+            contentAlignment = Alignment.Center
+        ) {
+            // Vibrant dual-color jewel gradient (richly saturated in both Dark & Light modes)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.linearGradient(
+                            colors = if (secondaryTint != tint) {
+                                listOf(secondaryTint, tint)
+                            } else {
+                                listOf(
+                                    tint.copy(
+                                        red = (tint.red + 0.20f).coerceAtMost(1f),
+                                        green = (tint.green + 0.20f).coerceAtMost(1f),
+                                        blue = (tint.blue + 0.20f).coerceAtMost(1f)
+                                    ),
+                                    tint
+                                )
+                            }
+                        )
+                    )
+            )
+
+            // Soft inner blurred luminous core (API 31+)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (glass.isDark) 0.34f else 0.42f),
+                                secondaryTint.copy(alpha = 0.22f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .then(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Modifier.blur(radius = 7.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
+            )
+
+            // Top curved 3D glossy dome specular highlight
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(19.dp)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (glass.isDark) 0.46f else 0.62f),
+                                Color.White.copy(alpha = 0.12f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+
+            // Subtle lower internal bounce glow for realistic 3D glass thickness
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.22f)
+                            )
+                        )
+                    )
+            )
+
+            // Crisp 3D diagonal bevel glass rim border
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.28f),
+                                Color.Black.copy(alpha = 0.20f)
+                            )
+                        ),
+                        shape = shape
+                    )
+            )
+
+            // Recessed 3D drop shadow behind foreground white glyph
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.Black.copy(alpha = 0.36f),
+                modifier = Modifier
+                    .size(21.dp)
+                    .offset(x = 0.8.dp, y = 1.6.dp)
+            )
+
+            // High-contrast crisp white 3D glyph floating above the colorful glass cushion
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(21.dp)
+            )
+        }
     }
 }
 
@@ -904,7 +1161,8 @@ private fun SettingsNavRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    secondaryTint: Color = tint
 ) {
     val glass = LocalLumiGlass.current
     Row(
@@ -915,7 +1173,7 @@ private fun SettingsNavRow(
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIconBadge(icon = icon, tint = tint)
+        SettingsIconBadge(icon = icon, tint = tint, secondaryTint = secondaryTint)
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -945,7 +1203,8 @@ private fun SettingsToggleRow(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    testTag: String
+    testTag: String,
+    secondaryTint: Color = tint
 ) {
     val glass = LocalLumiGlass.current
     Row(
@@ -954,7 +1213,7 @@ private fun SettingsToggleRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIconBadge(icon = icon, tint = tint)
+        SettingsIconBadge(icon = icon, tint = tint, secondaryTint = secondaryTint)
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

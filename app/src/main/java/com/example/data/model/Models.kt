@@ -13,68 +13,14 @@ enum class ThemeMode {
     DARK
 }
 
-enum class WallpaperCategory(val label: String) {
-    ALL("All"),
-    DEFAULT("Default"),
-    NATURE("Nature"),
-    SPACE("Space"),
-    BEACH("Beaches"),
-    OCEAN("Oceans"),
-    ANIME("Anime")
-}
-
-enum class AppWallpaper(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val category: WallpaperCategory
-) {
-    DEFAULT(
-        id = "default",
-        title = "Pure Glass / Ultra-Dark",
-        subtitle = "Soft white in Light • True black in Dark",
-        category = WallpaperCategory.DEFAULT
-    ),
-    NATURE_ALPINE(
-        id = "nature_alpine",
-        title = "Alpine Sunrise",
-        subtitle = "Nature • 8K Ultra HD Art",
-        category = WallpaperCategory.NATURE
-    ),
-    SPACE_NEBULA(
-        id = "space_nebula",
-        title = "Cosmic Nebula",
-        subtitle = "Space • 8K Ultra HD Art",
-        category = WallpaperCategory.SPACE
-    ),
-    BEACH_LAGOON(
-        id = "beach_lagoon",
-        title = "Tropical Lagoon",
-        subtitle = "Beaches • 8K Ultra HD Art",
-        category = WallpaperCategory.BEACH
-    ),
-    OCEAN_WAVES(
-        id = "ocean_waves",
-        title = "Sapphire Waves",
-        subtitle = "Oceans • 8K Ultra HD Art",
-        category = WallpaperCategory.OCEAN
-    ),
-    ANIME_INFINITE(
-        id = "anime_infinite",
-        title = "Infinite Sorcerer",
-        subtitle = "Anime • 8K Ultra HD Art",
-        category = WallpaperCategory.ANIME
-    ),
-    ANIME_SHADOW(
-        id = "anime_shadow",
-        title = "Shadow Sovereign",
-        subtitle = "Anime • 8K Ultra HD Art",
-        category = WallpaperCategory.ANIME
-    );
+enum class DarkModeLevel(val levelNumber: Int, val shortLabel: String, val label: String) {
+    LOW(1, "Low", "Level 1: Low"),
+    MEDIUM(2, "Medium", "Level 2: Medium"),
+    HIGH(3, "High", "Level 3: High");
 
     companion object {
-        fun fromId(id: String?): AppWallpaper =
-            entries.firstOrNull { it.id == id } ?: DEFAULT
+        fun fromName(name: String?): DarkModeLevel =
+            entries.firstOrNull { it.name == name } ?: MEDIUM
     }
 }
 
@@ -180,6 +126,7 @@ data class BlockedNumber(
 
 data class LumiSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val darkModeLevel: DarkModeLevel = DarkModeLevel.MEDIUM,
     val spamProtectorEnabled: Boolean = true,
     val hideNotificationPreviews: Boolean = false,
     val notificationsEnabled: Boolean = true,

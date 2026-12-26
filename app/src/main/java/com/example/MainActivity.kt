@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
 
             LumiTheme(
                 themeMode = settings.themeMode,
+                darkModeLevel = settings.darkModeLevel,
                 wallpaper = AppWallpaper.fromId(settings.wallpaperId)
             ) {
                 LumiAppRoot(

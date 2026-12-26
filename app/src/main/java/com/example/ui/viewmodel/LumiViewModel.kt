@@ -488,6 +488,10 @@ class LumiViewModel(
         viewModelScope.launch { container.preferences.setThemeMode(mode) }
     }
 
+    fun setDarkModeLevel(level: com.example.data.model.DarkModeLevel) {
+        viewModelScope.launch { container.preferences.setDarkModeLevel(level) }
+    }
+
     fun setSpamProtectorEnabled(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setSpamProtectorEnabled(enabled) }
     }

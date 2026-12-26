@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,102 +31,139 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.data.model.AppWallpaper
+import com.example.data.model.WallpaperBaseArt
 import com.example.data.model.WallpaperCategory
 import com.example.ui.theme.LocalLumiGlass
 
-@Composable
-fun WallpaperGallerySection(
+/**
+ * Virtualized LazyListScope items for the 122-entry wallpaper & theme gallery
+ * so scrolling stays silky-smooth at 1Hz–185Hz with zero eager grid composition.
+ */
+fun LazyListScope.wallpaperGalleryItems(
+    selectedCategory: WallpaperCategory,
+    onSelectCategory: (WallpaperCategory) -> Unit,
     selectedWallpaperId: String,
-    onSelectWallpaper: (AppWallpaper) -> Unit,
-    modifier: Modifier = Modifier
+    onSelectWallpaper: (AppWallpaper) -> Unit
 ) {
-    val glass = LocalLumiGlass.current
-    var selectedCategory by rememberSaveable { mutableStateOf(WallpaperCategory.ALL) }
-
-    val filtered = remember(selectedCategory) {
-        if (selectedCategory == WallpaperCategory.ALL) {
-            AppWallpaper.entries
-        } else {
-            AppWallpaper.entries.filter { it.category == selectedCategory }
-        }
+    item(key = "wallpaper_filter_bar", contentType = "wallpaper_filter") {
+        WallpaperCategoryFilterBar(
+            selectedCategory = selectedCategory,
+            onSelectCategory = onSelectCategory
+        )
     }
 
-    val rows = remember(filtered) { filtered.chunked(2) }
+    val filtered = AppWallpaper.listForCategory(selectedCategory)
+    val rows = filtered.chunked(2)
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Horizontal scrollable category chips (Nature, Space, Beaches, Oceans, Anime)
+    item(key = "wallpaper_count_header", contentType = "wallpaper_header") {
+        val glass = LocalLumiGlass.current
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            WallpaperCategory.entries.forEach { category ->
-                val active = selectedCategory == category
-                FilterChip(
-                    selected = active,
-                    onClick = { selectedCategory = category },
-                    label = { Text(category.label) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = glass.glassFill,
-                        labelColor = MaterialTheme.colorScheme.onSurface,
-                        selectedContainerColor = if (glass.isDark) Color(0xFF262626) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        selectedLabelColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = active,
-                        borderColor = glass.borderTop,
-                        selectedBorderColor = if (glass.isDark) Color(0xFF525252) else MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                    ),
-                    modifier = Modifier.testTag("wallpaper_filter_${category.name.lowercase()}")
+            Text(
+                text = if (selectedCategory == WallpaperCategory.ALL) {
+                    "ALL 8K WALLPAPERS & THEMES"
+                } else {
+                    "${selectedCategory.label.uppercase()} COLLECTION"
+                },
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = glass.mutedInk
+            )
+            Text(
+                text = "${filtered.size} themes",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+
+    items(
+        items = rows,
+        key = { pair -> "wp_row_${selectedCategory.name}_${pair.first().id}" },
+        contentType = { "wallpaper_pair_row" }
+    ) { pair ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            pair.forEach { wallpaper ->
+                WallpaperPreviewCard(
+                    wallpaper = wallpaper,
+                    selected = wallpaper.id == selectedWallpaperId,
+                    onClick = { onSelectWallpaper(wallpaper) },
+                    modifier = Modifier.weight(1f)
                 )
             }
-        }
-
-        // 2-column portrait preview gallery
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            rows.forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    pair.forEach { wallpaper ->
-                        WallpaperPreviewCard(
-                            wallpaper = wallpaper,
-                            selected = wallpaper.id == selectedWallpaperId,
-                            onClick = { onSelectWallpaper(wallpaper) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (pair.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
+            if (pair.size == 1) {
+                Spacer(modifier = Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+private fun WallpaperCategoryFilterBar(
+    selectedCategory: WallpaperCategory,
+    onSelectCategory: (WallpaperCategory) -> Unit
+) {
+    val glass = LocalLumiGlass.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        WallpaperCategory.entries.forEach { category ->
+            val active = selectedCategory == category
+            val count = remember(category) { AppWallpaper.countForCategory(category) }
+            val chipLabel = if (category == WallpaperCategory.DEFAULT) {
+                category.label
+            } else {
+                "${category.label} · $count"
+            }
+            FilterChip(
+                selected = active,
+                onClick = { onSelectCategory(category) },
+                label = {
+                    Text(
+                        text = chipLabel,
+                        maxLines = 1
+                    )
+                },
+                shape = RoundedCornerShape(16.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = glass.glassFill,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (glass.isDark) 0.28f else 0.16f
+                    ),
+                    selectedLabelColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = active,
+                    borderColor = glass.borderTop,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (glass.isDark) 0.72f else 0.62f
+                    )
+                ),
+                modifier = Modifier.testTag("wallpaper_filter_${category.name.lowercase()}")
+            )
         }
     }
 }
@@ -136,17 +176,13 @@ private fun WallpaperPreviewCard(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalLumiGlass.current
-    val drawableRes = wallpaper.resolveDrawableRes()
-    val previewPainter = if (LocalInspectionMode.current && drawableRes != null) {
-        painterResource(drawableRes)
-    } else {
-        null
-    }
+    val accent = remember(wallpaper.id) { Color(wallpaper.accentHex) }
+    val secondary = remember(wallpaper.id) { Color(wallpaper.secondaryAccentHex) }
+    val hasArt = wallpaper.baseArt != WallpaperBaseArt.NONE
     val shape = RoundedCornerShape(22.dp)
     val borderColor = when {
-        selected && glass.isDark -> Color.White
-        selected -> MaterialTheme.colorScheme.primary
-        glass.isDark -> Color(0xFF282828)
+        selected -> accent
+        glass.isDark -> Color.White.copy(alpha = 0.16f)
         else -> glass.borderTop
     }
 
@@ -155,30 +191,27 @@ private fun WallpaperPreviewCard(
             .aspectRatio(9f / 14f)
             .clip(shape)
             .border(
-                width = if (selected) 2.2.dp else 1.dp,
+                width = if (selected) 2.4.dp else 1.dp,
                 color = borderColor,
                 shape = shape
             )
             .clickable(onClick = onClick)
             .testTag("wallpaper_card_${wallpaper.id}")
     ) {
-        if (drawableRes != null) {
-            AsyncImage(
-                model = drawableRes,
-                contentDescription = wallpaper.title,
-                placeholder = previewPainter,
-                error = previewPainter,
-                contentScale = ContentScale.Crop,
+        if (hasArt) {
+            WallpaperArtwork(
+                wallpaper = wallpaper,
+                isThumbnail = true,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            // Default Pure Glass (Light) / Ultra-Dark AMOLED (Dark) preview swatch
+            // Default Pure Frosted Glass preview swatch
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         if (glass.isDark) {
-                            Brush.verticalGradient(listOf(Color(0xFF000000), Color(0xFF080808)))
+                            Brush.verticalGradient(listOf(glass.glassFillStrong, glass.glassFill))
                         } else {
                             Brush.verticalGradient(listOf(Color(0xFFF5F9FF), Color(0xFFDCEBFF)))
                         }
@@ -188,7 +221,7 @@ private fun WallpaperPreviewCard(
                 Icon(
                     imageVector = if (glass.isDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
                     contentDescription = null,
-                    tint = if (glass.isDark) Color(0xFF737373) else MaterialTheme.colorScheme.primary,
+                    tint = if (glass.isDark) Color(0xFFA8B0C0) else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(40.dp)
                 )
             }
@@ -198,17 +231,17 @@ private fun WallpaperPreviewCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(84.dp)
+                .height(88.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Transparent, Color(0xCC000000))
+                        listOf(Color.Transparent, Color(0xD9000000))
                     )
                 )
         )
 
         // Top badge
-        if (drawableRes != null) {
+        if (hasArt) {
             Text(
                 text = "8K UHD",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -217,8 +250,8 @@ private fun WallpaperPreviewCard(
                     .align(Alignment.TopStart)
                     .padding(10.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0x88000000))
-                    .border(0.6.dp, Color(0x55FFFFFF), RoundedCornerShape(8.dp))
+                    .background(Color(0x99000000))
+                    .border(0.7.dp, Color(0x66FFFFFF), RoundedCornerShape(8.dp))
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             )
         }
@@ -230,13 +263,14 @@ private fun WallpaperPreviewCard(
                     .padding(10.dp)
                     .size(26.dp)
                     .clip(CircleShape)
-                    .background(if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary),
+                    .background(accent)
+                    .border(1.2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Selected wallpaper",
-                    tint = if (glass.isDark) Color.Black else Color.White,
+                    tint = Color.White,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -254,12 +288,28 @@ private fun WallpaperPreviewCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = wallpaper.category.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFD4D4D8),
-                maxLines = 1
-            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Theme color pair swatch dot
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(listOf(accent, secondary))
+                        )
+                        .border(0.6.dp, Color.White.copy(alpha = 0.75f), CircleShape)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = wallpaper.category.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFE4E4E7),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
