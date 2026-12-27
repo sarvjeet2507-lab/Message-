@@ -330,7 +330,7 @@ fun GlassCard(
         Brush.linearGradient(
             colors = when {
                 isHighDark -> listOf(glass.borderTop, Color(0xFF1A1A20), glass.borderBottom)
-                glass.isDark -> listOf(glass.borderTop, Color(0x28FFFFFF), glass.borderBottom)
+                glass.isDark -> listOf(glass.borderTop, Color(0xFF232836), glass.borderBottom)
                 else -> listOf(glass.borderTop, Color(0xCCFFFFFF), glass.borderBottom)
             }
         )
@@ -571,7 +571,10 @@ fun ContactAvatar(
             colors = listOf(tint.copy(alpha = 0.85f), tint.copy(alpha = 0.55f))
         )
     }
-    val avatarBorder = remember { Color.White.copy(alpha = 0.55f) }
+    val glass = LocalLumiGlass.current
+    val avatarBorder = remember(glass.isDark) {
+        if (glass.isDark) Color(0xFF2E3545) else Color.White.copy(alpha = 0.55f)
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -892,12 +895,12 @@ fun FloatingLiquidDock(
                     val corner = CornerRadius(dropletHeight / 2f, dropletHeight / 2f)
 
                     if (!isHighDark) {
-                        // Subtle aqua-glass ambient aura underneath the droplet
+                        // Subtle ambient aura underneath the droplet
                         drawRoundRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    if (glass.isDark) Color(0x2EFFFFFF) else primaryColor.copy(alpha = 0.22f),
-                                    if (glass.isDark) Color(0x14FFFFFF) else LumiCyanHighlight.copy(alpha = 0.10f),
+                                    if (glass.isDark) Color(0x2660A5FA) else primaryColor.copy(alpha = 0.22f),
+                                    if (glass.isDark) Color(0x143B82F6) else LumiCyanHighlight.copy(alpha = 0.10f),
                                     Color.Transparent
                                 ),
                                 center = Offset(dropletLeft + dropletWidth / 2f, dropletTop + dropletHeight * 0.65f),
@@ -909,7 +912,7 @@ fun FloatingLiquidDock(
                         )
                     }
 
-                    // Translucent water-jelly droplet body (adapts across Light & all 3 Dark Mode levels)
+                    // Translucent water-jelly droplet body (zero white fills in Dark Mode)
                     drawRoundRect(
                         brush = Brush.verticalGradient(
                             colors = when {
@@ -919,9 +922,9 @@ fun FloatingLiquidDock(
                                     Color(0xFF191920)
                                 )
                                 glass.isDark -> listOf(
-                                    Color(0x3DFFFFFF),
-                                    Color(0x24FFFFFF),
-                                    Color(0x1AFFFFFF)
+                                    Color(0xFF232A38),
+                                    Color(0xFF181D27),
+                                    Color(0xFF1E2431)
                                 )
                                 else -> listOf(
                                     Color(0xDCFFFFFF),
@@ -937,13 +940,13 @@ fun FloatingLiquidDock(
                         cornerRadius = corner
                     )
 
-                    if (!isHighDark) {
-                        // Crisp refracted inner specular highlight crescent near top edge
+                    if (!isHighDark && !glass.isDark) {
+                        // Crisp refracted inner specular highlight crescent near top edge (Light Mode only)
                         val sheenInset = dropletWidth * 0.16f
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = if (glass.isDark) 0.28f else 0.85f),
+                                    Color.White.copy(alpha = 0.85f),
                                     Color.Transparent
                                 ),
                                 startY = dropletTop + 2f,
@@ -965,9 +968,9 @@ fun FloatingLiquidDock(
                                     Color(0xFF3E3E48)
                                 )
                                 glass.isDark -> listOf(
-                                    Color(0x88FFFFFF),
-                                    Color(0x44FFFFFF),
-                                    Color(0x77FFFFFF)
+                                    Color(0xFF475569),
+                                    Color(0xFF2E3748),
+                                    Color(0xFF3B82F6).copy(alpha = 0.55f)
                                 )
                                 else -> listOf(
                                     Color(0xD91D6CE5),
@@ -995,7 +998,7 @@ fun FloatingLiquidDock(
                         val isSelected = tab == selectedTab
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) {
-                                if (glass.isDark) Color(0xFFFFFFFF) else MaterialTheme.colorScheme.primary
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 glass.mutedInk
                             },
@@ -1037,7 +1040,7 @@ fun FloatingLiquidDock(
                                                 .background(Color(0xFFFF3B30))
                                                 .border(
                                                     1.2.dp,
-                                                    if (isHighDark) Color(0xFF040406) else Color.White,
+                                                    if (glass.isDark) Color(0xFF0E1117) else Color.White,
                                                     CircleShape
                                                 )
                                         )

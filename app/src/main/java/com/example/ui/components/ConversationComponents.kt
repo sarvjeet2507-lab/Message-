@@ -1,7 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -24,11 +29,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -38,9 +45,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.FormatUtils
+import com.example.core.PhoneOriginLookup
 import com.example.data.model.Conversation
 import com.example.ui.theme.LocalLumiGlass
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ConversationRowCard(
     conversation: Conversation,
@@ -49,22 +58,100 @@ fun ConversationRowCard(
     modifier: Modifier = Modifier,
     showSpamIndicator: Boolean = true,
     showOutgoingPrefix: Boolean = false,
+    showOriginTag: Boolean = false,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
     onAvatarClick: (() -> Unit)? = null
 ) {
     val glass = LocalLumiGlass.current
-    GlassCard(
+    val shape = RoundedCornerShape(22.dp)
+    val isUnknown = conversation.displayName == conversation.address
+    val originInfo = remember(conversation.address, isUnknown, showOriginTag) {
+        if (showOriginTag && isUnknown) PhoneOriginLookup.lookup(conversation.address, isSavedContact = false)
+        else null
+    }
+    val cardFill = if (isSelected) {
+        Brush.verticalGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.24f else 0.16f),
+                MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.14f else 0.08f)
+            )
+        )
+    } else {
+        val fill = glass.glassFill
+        val endAlpha = when {
+            glass.isHighDark -> fill.alpha
+            glass.isDark -> (fill.alpha - 0.06f).coerceAtLeast(0.45f)
+            else -> (fill.alpha - 0.12f).coerceAtLeast(0.50f)
+        }
+        Brush.verticalGradient(listOf(fill, fill.copy(alpha = endAlpha)))
+    }
+    val cardBorder = if (isSelected) {
+        Brush.linearGradient(
+            listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.78f),
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            when {
+                glass.isHighDark -> listOf(glass.borderTop, Color(0xFF1A1A20), glass.borderBottom)
+                glass.isDark -> listOf(glass.borderTop, Color(0xFF232836), glass.borderBottom)
+                else -> listOf(glass.borderTop, Color(0xCCFFFFFF), glass.borderBottom)
+            }
+        )
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("conversation_row_${conversation.threadKey}"),
-        shape = RoundedCornerShape(22.dp),
-        padding = PaddingValues(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-        onClick = onOpen
+            .clip(shape)
+            .background(cardFill)
+            .border(width = if (isSelected) 1.4.dp else 1.05.dp, brush = cardBorder, shape = shape)
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(),
+                onClick = onOpen,
+                onLongClick = onLongPress
+            )
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)
+            .testTag("conversation_row_${conversation.threadKey}")
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onAvatarClick != null) {
+            if (isSelectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary
+                            else Color.Transparent
+                        )
+                        .border(
+                            width = 1.6.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else glass.mutedInk,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Selected",
+                            tint = if (glass.isDark) Color(0xFF0A0D12) else Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+
+            if (onAvatarClick != null && !isSelectionMode) {
                 Box(
                     modifier = Modifier
                         .size(50.dp)
@@ -136,7 +223,7 @@ fun ConversationRowCard(
                     )
                 }
 
-                if (conversation.displayName != conversation.address) {
+                if (!isUnknown) {
                     Text(
                         text = conversation.address,
                         style = MaterialTheme.typography.bodySmall,
@@ -146,7 +233,7 @@ fun ConversationRowCard(
                     )
                 } else {
                     Text(
-                        text = "Unknown number",
+                        text = originInfo?.summaryLine ?: "Unknown number",
                         style = MaterialTheme.typography.labelSmall,
                         color = glass.mutedInk,
                         maxLines = 1,
@@ -210,7 +297,7 @@ fun ConversationRowCard(
                             )
                         }
                     }
-                    if (conversation.unreadCount > 0) {
+                    if (conversation.unreadCount > 0 && !isSelectionMode) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
@@ -222,22 +309,26 @@ fun ConversationRowCard(
                             Text(
                                 text = if (conversation.unreadCount > 99) "99+" else "${conversation.unreadCount}",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = if (glass.isDark) Color(0xFF0A0D12) else MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     }
                 }
             }
-            IconButton(
-                onClick = onTogglePin,
-                modifier = Modifier.testTag("pin_button_${conversation.threadKey}")
-            ) {
-                Icon(
-                    imageVector = if (conversation.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                    contentDescription = if (conversation.isPinned) "Unpin conversation" else "Pin conversation",
-                    tint = if (conversation.isPinned) MaterialTheme.colorScheme.primary else glass.mutedInk.copy(alpha = 0.8f),
-                    modifier = Modifier.size(18.dp)
-                )
+            if (!isSelectionMode) {
+                IconButton(
+                    onClick = onTogglePin,
+                    modifier = Modifier.testTag("pin_button_${conversation.threadKey}")
+                ) {
+                    Icon(
+                        imageVector = if (conversation.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = if (conversation.isPinned) "Unpin conversation" else "Pin conversation",
+                        tint = if (conversation.isPinned) MaterialTheme.colorScheme.primary else glass.mutedInk.copy(alpha = 0.8f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(8.dp))
             }
         }
     }

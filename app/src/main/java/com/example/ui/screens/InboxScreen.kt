@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,16 +28,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,12 +59,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.MessageCategoryClassifier
+import com.example.data.model.Conversation
 import com.example.ui.components.ConversationRowCard
 import com.example.ui.components.DefaultSmsBanner
 import com.example.ui.components.EmptyStateGlass
+import com.example.ui.components.FrostedActionItem
+import com.example.ui.components.FrostedConfirmDialog
+import com.example.ui.components.FrostedGlassActionMenuDialog
+import com.example.ui.components.FrostedMultiSelectBar
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassSearchBar
 import com.example.ui.components.LumiBrandMark
+import com.example.ui.components.frostedPanelBorderBrush
+import com.example.ui.components.frostedPanelFillBrush
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
@@ -75,17 +91,27 @@ fun InboxScreen(
     val query by viewModel.inboxQuery.collectAsStateWithLifecycle()
     val glass = LocalLumiGlass.current
 
-    val inboxUi = remember(conversations, query) {
+    var actionMenuTarget by remember { mutableStateOf<Conversation?>(null) }
+    var selectedThreadKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingBulkDelete by remember { mutableStateOf<List<String>?>(null) }
+    val isSelectionMode = selectedThreadKeys.isNotEmpty()
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedThreadKeys = emptySet()
+    }
+
+    val inboxUi = remember(conversations, query, settings.showSpamMessages) {
         val trimmedQuery = query.trim()
-        val incoming = ArrayList<com.example.data.model.Conversation>()
+        val incoming = ArrayList<Conversation>()
         var spam = 0
         for (conv in conversations) {
             if (conv.isBlocked || !conv.hasIncomingMessage) continue
             if (conv.isSpam) {
                 spam++
+                if (!settings.showSpamMessages) continue
+            } else if (!MessageCategoryClassifier.isServiceInboxConversation(conv)) {
                 continue
             }
-            if (!MessageCategoryClassifier.isServiceInboxConversation(conv)) continue
             val projected = conv.copy(
                 lastMessagePreview = conv.lastIncomingPreview,
                 lastTimestamp = conv.lastIncomingTimestamp,
@@ -101,11 +127,11 @@ fun InboxScreen(
             }
         }
         incoming.sortWith(
-            compareByDescending<com.example.data.model.Conversation> { it.isPinned }
+            compareByDescending<Conversation> { it.isPinned }
                 .thenByDescending { it.lastTimestamp }
         )
-        val pinnedList = ArrayList<com.example.data.model.Conversation>()
-        val regularList = ArrayList<com.example.data.model.Conversation>()
+        val pinnedList = ArrayList<Conversation>()
+        val regularList = ArrayList<Conversation>()
         for (conv in incoming) {
             if (conv.isPinned) pinnedList.add(conv) else regularList.add(conv)
         }
@@ -114,6 +140,7 @@ fun InboxScreen(
     val spamCount = inboxUi.first
     val pinned = inboxUi.second
     val regular = inboxUi.third
+    val allVisibleKeys = remember(pinned, regular) { (pinned + regular).map { it.threadKey } }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -125,55 +152,111 @@ fun InboxScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // LUMI Header with logo, app title, refresh & profile icon
-            item(key = "header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LumiBrandMark(
-                            size = 38.dp,
-                            usePhoneDefaultIcon = settings.usePhoneDefaultHeaderIcon
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenPrivacy,
-                        modifier = Modifier.testTag("inbox_profile_button")
+            if (isSelectionMode) {
+                item(key = "multi_select_bar") {
+                    FrostedMultiSelectBar(
+                        selectedCount = selectedThreadKeys.size,
+                        totalCount = allVisibleKeys.size,
+                        onSelectAllToggle = {
+                            selectedThreadKeys = if (selectedThreadKeys.size >= allVisibleKeys.size) {
+                                emptySet()
+                            } else {
+                                allVisibleKeys.toSet()
+                            }
+                        },
+                        onDeleteSelected = {
+                            pendingBulkDelete = selectedThreadKeys.toList()
+                        },
+                        onCancel = { selectedThreadKeys = emptySet() },
+                        testTag = "inbox_multi_select_bar"
+                    )
+                }
+            } else {
+                // LUMI Header with logo, app title, & profile icon
+                item(key = "header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(glass.glassFillStrong)
-                                .border(1.dp, glass.borderTop.copy(alpha = 0.85f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = "Local profile and privacy",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(19.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LumiBrandMark(
+                                size = 38.dp,
+                                usePhoneDefaultIcon = settings.usePhoneDefaultHeaderIcon
                             )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(
+                            onClick = onOpenPrivacy,
+                            modifier = Modifier.testTag("inbox_profile_button")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(glass.glassFillStrong)
+                                    .border(1.dp, glass.borderTop.copy(alpha = 0.85f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = "Local profile and privacy",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
             item(key = "inbox_title") {
-                Text(
-                    text = stringResource(R.string.tab_inbox),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.tab_inbox),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    if (!isSelectionMode && allVisibleKeys.isNotEmpty()) {
+                        val pillFill = frostedPanelFillBrush()
+                        val pillBorder = frostedPanelBorderBrush()
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(pillFill)
+                                .border(1.dp, pillBorder, RoundedCornerShape(16.dp))
+                                .clickable { selectedThreadKeys = allVisibleKeys.toSet() }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("inbox_select_all_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SelectAll,
+                                contentDescription = "Select all inbox messages",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Select All",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
             }
 
             item(key = "search_bar") {
@@ -193,7 +276,7 @@ fun InboxScreen(
                 }
             }
 
-            if (spamCount > 0) {
+            if (settings.showSpamMessages && spamCount > 0) {
                 item(key = "spam_shortcut") {
                     GlassCard(
                         shape = RoundedCornerShape(18.dp),
@@ -254,7 +337,7 @@ fun InboxScreen(
                     EmptyStateGlass(
                         title = if (query.isBlank()) stringResource(R.string.no_messages_yet) else "No matching messages",
                         subtitle = if (query.isBlank()) {
-                            "Messages from banks, companies, telecom operators, OTPs & spam appear here."
+                            "Messages from banks, companies, telecom operators & OTPs appear here."
                         } else {
                             "Try searching by sender, keyword, or OTP."
                         },
@@ -281,9 +364,26 @@ fun InboxScreen(
                         )
                     }
                     items(pinned, key = { "pin_${it.threadKey}" }, contentType = { "conversation" }) { conv ->
+                        val selected = selectedThreadKeys.contains(conv.threadKey)
                         ConversationRowCard(
                             conversation = conv,
-                            onOpen = { onOpenConversation(conv.address) },
+                            isSelectionMode = isSelectionMode,
+                            isSelected = selected,
+                            showOriginTag = true,
+                            onOpen = {
+                                if (isSelectionMode) {
+                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                } else {
+                                    onOpenConversation(conv.address)
+                                }
+                            },
+                            onLongPress = {
+                                if (isSelectionMode) {
+                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                } else {
+                                    actionMenuTarget = conv
+                                }
+                            },
                             onTogglePin = { viewModel.togglePin(conv.threadKey) }
                         )
                     }
@@ -298,9 +398,26 @@ fun InboxScreen(
                         )
                     }
                     items(regular, key = { "reg_${it.threadKey}" }, contentType = { "conversation" }) { conv ->
+                        val selected = selectedThreadKeys.contains(conv.threadKey)
                         ConversationRowCard(
                             conversation = conv,
-                            onOpen = { onOpenConversation(conv.address) },
+                            isSelectionMode = isSelectionMode,
+                            isSelected = selected,
+                            showOriginTag = true,
+                            onOpen = {
+                                if (isSelectionMode) {
+                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                } else {
+                                    onOpenConversation(conv.address)
+                                }
+                            },
+                            onLongPress = {
+                                if (isSelectionMode) {
+                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                } else {
+                                    actionMenuTarget = conv
+                                }
+                            },
                             onTogglePin = { viewModel.togglePin(conv.threadKey) }
                         )
                     }
@@ -308,66 +425,125 @@ fun InboxScreen(
             }
         }
 
-        // Soft white transparent dynamic glass New Message floating button
-        val isHighDark = glass.isHighDark
-        val fabFill = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.glassFillStrong) {
-            when {
-                isHighDark -> Brush.verticalGradient(listOf(Color(0xFF141418), Color(0xFF0A0A0D)))
-                glass.isDark && !glass.hasCustomWallpaper -> Brush.verticalGradient(
-                    listOf(glass.glassFillStrong, glass.glassFill)
-                )
-                glass.isDark -> Brush.verticalGradient(listOf(Color(0xB816161C), Color(0xCF08080C)))
-                else -> Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xBDEDF5FF)))
-            }
-        }
-        val fabBorder = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
-            Brush.linearGradient(
+        // Frosted floating New Message button (hidden during multi-select)
+        if (!isSelectionMode) {
+            val isHighDark = glass.isHighDark
+            val fabFill = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.glassFillStrong) {
                 when {
-                    isHighDark -> listOf(Color(0xFF33333B), Color(0xFF1F1F25), Color(0xFF33333B))
-                    glass.isDark -> listOf(glass.borderTop, glass.borderBottom, glass.borderTop)
-                    else -> listOf(Color.White, Color(0xB39AB8DB), Color.White)
+                    isHighDark -> Brush.verticalGradient(listOf(Color(0xFF141418), Color(0xFF0A0A0D)))
+                    glass.isDark && !glass.hasCustomWallpaper -> Brush.verticalGradient(
+                        listOf(glass.glassFillStrong, glass.glassFill)
+                    )
+                    glass.isDark -> Brush.verticalGradient(listOf(Color(0xB8161A24), Color(0xCF0A0C12)))
+                    else -> Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xBDEDF5FF)))
                 }
-            )
-        }
-        val fabInk = if (glass.isDark) Color(0xFFE4E4E7) else MaterialTheme.colorScheme.primary
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 104.dp)
-                .height(52.dp)
-                .shadow(
-                    elevation = if (isHighDark) 8.dp else if (glass.isDark) 14.dp else 12.dp,
-                    shape = RoundedCornerShape(22.dp),
-                    ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x241D4E89),
-                    spotColor = if (glass.isDark) Color.Transparent else Color(0x221D4E89)
-                )
-                .clip(RoundedCornerShape(22.dp))
-                .background(if (glass.isDark) glass.glassFill.copy(alpha = if (isHighDark) 1f else 0.55f) else Color.Transparent)
-                .background(fabFill)
-                .border(1.3.dp, fabBorder, RoundedCornerShape(22.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(),
-                    onClick = onComposeNew
-                )
-                .padding(horizontal = 18.dp)
-                .testTag("inbox_new_message_fab"),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = stringResource(R.string.new_message),
-                    tint = fabInk,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "New",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = fabInk
+            }
+            val fabBorder = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
+                Brush.linearGradient(
+                    when {
+                        isHighDark -> listOf(Color(0xFF202530), Color(0xFF14171F), Color(0xFF202530))
+                        glass.isDark -> listOf(glass.borderTop, glass.borderBottom, glass.borderTop)
+                        else -> listOf(Color.White, Color(0xB39AB8DB), Color.White)
+                    }
                 )
             }
+            val fabInk = MaterialTheme.colorScheme.primary
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 104.dp)
+                    .height(52.dp)
+                    .shadow(
+                        elevation = if (isHighDark) 8.dp else if (glass.isDark) 14.dp else 12.dp,
+                        shape = RoundedCornerShape(22.dp),
+                        ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x241D4E89),
+                        spotColor = if (glass.isDark) Color.Transparent else Color(0x221D4E89)
+                    )
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(fabFill)
+                    .border(1.3.dp, fabBorder, RoundedCornerShape(22.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(),
+                        onClick = onComposeNew
+                    )
+                    .padding(horizontal = 18.dp)
+                    .testTag("inbox_new_message_fab"),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.new_message),
+                        tint = fabInk,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "New",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = fabInk
+                    )
+                }
+            }
         }
+    }
+
+    actionMenuTarget?.let { conv ->
+        FrostedGlassActionMenuDialog(
+            title = conv.displayName,
+            subtitle = conv.lastMessagePreview,
+            items = listOf(
+                FrostedActionItem(
+                    id = "select_multiple",
+                    label = "Select Multiple",
+                    subtitle = "Choose multiple messages to delete",
+                    icon = Icons.Rounded.CheckBox,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { selectedThreadKeys = setOf(conv.threadKey) }
+                ),
+                FrostedActionItem(
+                    id = "pin",
+                    label = if (conv.isPinned) "Unpin" else "Pin to top",
+                    icon = Icons.Rounded.PushPin,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    onClick = { viewModel.togglePin(conv.threadKey) }
+                ),
+                FrostedActionItem(
+                    id = "spam",
+                    label = if (conv.isSpam) "Mark as not spam" else "Mark as spam",
+                    icon = Icons.Rounded.WarningAmber,
+                    tint = glass.warning,
+                    onClick = { viewModel.setSpam(conv.threadKey, !conv.isSpam) }
+                ),
+                FrostedActionItem(
+                    id = "delete",
+                    label = "Delete",
+                    subtitle = "Move to Recently Deleted (60 days)",
+                    icon = Icons.Rounded.DeleteOutline,
+                    tint = glass.danger,
+                    isDestructive = true,
+                    onClick = { pendingBulkDelete = listOf(conv.threadKey) }
+                )
+            ),
+            onDismiss = { actionMenuTarget = null },
+            testTag = "inbox_message_action_menu"
+        )
+    }
+
+    pendingBulkDelete?.let { keys ->
+        FrostedConfirmDialog(
+            title = if (keys.size == 1) "Delete message thread?" else "Delete ${keys.size} conversations?",
+            message = "Selected messages will move to Recently Deleted for 60 days before permanent removal.",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteConversations(keys)
+                pendingBulkDelete = null
+                selectedThreadKeys = emptySet()
+            },
+            onDismiss = { pendingBulkDelete = null },
+            testTag = "inbox_delete_confirm_dialog"
+        )
     }
 }

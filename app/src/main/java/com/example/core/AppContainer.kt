@@ -18,6 +18,9 @@ class AppContainer(context: Context) {
     val preferences: LumiPreferences by lazy { LumiPreferences(appContext) }
     val keystoreCrypto: KeystoreCrypto by lazy { KeystoreCrypto() }
     val spamDetector: SpamDetector by lazy { SpamDetector() }
+    val phoneIntelligence: OnlinePhoneIntelligence by lazy {
+        OnlinePhoneIntelligence(appContext, spamDetector)
+    }
     val roleManager: DefaultSmsRoleManager by lazy { DefaultSmsRoleManager(appContext) }
     val smsEngine: TelephonySmsEngine by lazy { TelephonySmsEngine(appContext) }
     val contactsRepository: ContactsRepository by lazy { ContactsRepository(appContext) }

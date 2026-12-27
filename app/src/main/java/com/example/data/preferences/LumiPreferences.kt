@@ -25,6 +25,7 @@ class LumiPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DARK_MODE_LEVEL = stringPreferencesKey("dark_mode_level")
         val SPAM_PROTECTOR_ENABLED = booleanPreferencesKey("spam_protector_enabled")
+        val SHOW_SPAM_MESSAGES = booleanPreferencesKey("show_spam_messages")
         val HIDE_NOTIFICATION_PREVIEWS = booleanPreferencesKey("hide_notification_previews")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
@@ -48,6 +49,7 @@ class LumiPreferences(private val context: Context) {
             themeMode = themeMode,
             darkModeLevel = darkLevel,
             spamProtectorEnabled = prefs[Keys.SPAM_PROTECTOR_ENABLED] ?: true,
+            showSpamMessages = prefs[Keys.SHOW_SPAM_MESSAGES] ?: true,
             hideNotificationPreviews = prefs[Keys.HIDE_NOTIFICATION_PREVIEWS] ?: false,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
@@ -74,6 +76,10 @@ class LumiPreferences(private val context: Context) {
 
     suspend fun setSpamProtectorEnabled(enabled: Boolean) {
         context.lumiDataStore.edit { it[Keys.SPAM_PROTECTOR_ENABLED] = enabled }
+    }
+
+    suspend fun setShowSpamMessages(show: Boolean) {
+        context.lumiDataStore.edit { it[Keys.SHOW_SPAM_MESSAGES] = show }
     }
 
     suspend fun setHideNotificationPreviews(hidden: Boolean) {

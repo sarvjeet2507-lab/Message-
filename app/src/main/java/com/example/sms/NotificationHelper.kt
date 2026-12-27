@@ -40,11 +40,13 @@ object NotificationHelper {
     const val CHANNEL_SMS_NO_VIB = "lumi_incoming_sms_no_vib_v2"
     const val CHANNEL_SPAM = "lumi_spam_sms"
     const val CHANNEL_SCHEDULED = "lumi_scheduled_sms"
+    const val CHANNEL_BADGE = "lumi_unread_badge"
     const val EXTRA_OPEN_ADDRESS = "extra_open_address"
     const val EXTRA_SCHEDULED_ID = "extra_scheduled_id"
 
     private const val GROUP_KEY_SMS = "com.example.sms.GROUP_INCOMING"
     private const val SUMMARY_NOTIFICATION_ID = 90001
+    private const val BADGE_NOTIFICATION_ID = 90002
     private const val ACCENT_COLOR = 0xFF1D6CE5.toInt()
     private const val AVATAR_SIZE_PX = 144
     private val SMS_VIBRATION_PATTERN = longArrayOf(0L, 180L, 90L, 180L)
@@ -115,10 +117,23 @@ object NotificationHelper {
                 lightColor = ACCENT_COLOR
             }
 
+            val badgeChannel = NotificationChannel(
+                CHANNEL_BADGE,
+                "Unread Count Badge",
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                description = "Displays the total unread messages count on the app icon badge."
+                setShowBadge(true)
+                enableLights(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+
             manager.createNotificationChannel(smsChannel)
             manager.createNotificationChannel(smsNoVibChannel)
             manager.createNotificationChannel(spamChannel)
             manager.createNotificationChannel(scheduledChannel)
+            manager.createNotificationChannel(badgeChannel)
         }
     }
 
@@ -445,6 +460,67 @@ object NotificationHelper {
         try {
             compatManager.notify(SUMMARY_NOTIFICATION_ID, summary)
         } catch (_: SecurityException) {
+        }
+    }
+
+    /**
+     * Synchronizes the phone's default launcher app icon badge with the exact
+     * total unread count of incoming Inbox & Chats messages (excluding blocked/spam).
+     */
+    fun updateAppIconBadgeCount(context: Context, totalUnreadCount: Int) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+        val compatManager = NotificationManagerCompat.from(context)
+        if (totalUnreadCount <= 0) {
+            compatManager.cancel(BADGE_NOTIFICATION_ID)
+            return
+        }
+        val activeNonBadgeCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val sysManager = context.getSystemService(NotificationManager::class.java)
+            sysManager?.activeNotifications?.count {
+                it.id != BADGE_NOTIFICATION_ID &&
+                    it.id != SUMMARY_NOTIFICATION_ID &&
+                    it.notification.group == GROUP_KEY_SMS
+            } ?: 0
+        } else {
+            0
+        }
+        // Only post the silent count-sync notification when active child alerts don't already cover it
+        if (activeNonBadgeCount >= totalUnreadCount) {
+            compatManager.cancel(BADGE_NOTIFICATION_ID)
+            return
+        }
+        val remainingBadgeCount = (totalUnreadCount - activeNonBadgeCount).coerceAtLeast(1)
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val openAppPending = PendingIntent.getActivity(
+            context,
+            BADGE_NOTIFICATION_ID,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or immutableFlag()
+        )
+        val label = if (totalUnreadCount == 1) "1 unread message" else "$totalUnreadCount unread messages"
+        val notification = NotificationCompat.Builder(context, CHANNEL_BADGE)
+            .setSmallIcon(R.drawable.ic_stat_message)
+            .setColor(ACCENT_COLOR)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(label)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
+            .setNumber(remainingBadgeCount)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setContentIntent(openAppPending)
+            .build()
+        if (canPostNotifications(context)) {
+            try {
+                compatManager.notify(BADGE_NOTIFICATION_ID, notification)
+            } catch (_: SecurityException) {
+            }
         }
     }
 

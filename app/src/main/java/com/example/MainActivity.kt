@@ -229,6 +229,19 @@ fun LumiAppRoot(
             }
         }
     }
+    val totalUnreadBadgeCount = remember(conversations) {
+        conversations.sumOf { conv ->
+            if (!conv.isBlocked && !conv.isSpam && conv.hasIncomingMessage) {
+                conv.unreadCount
+            } else {
+                0
+            }
+        }
+    }
+    val appBadgeContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(totalUnreadBadgeCount) {
+        com.example.sms.NotificationHelper.updateAppIconBadgeCount(appBadgeContext, totalUnreadBadgeCount)
+    }
 
     val selectedTab = remember(currentRoute) {
         AppTab.entries.firstOrNull { it.route == currentRoute } ?: AppTab.INBOX

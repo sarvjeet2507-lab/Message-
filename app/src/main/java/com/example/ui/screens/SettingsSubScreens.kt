@@ -56,6 +56,7 @@ import com.example.core.FormatUtils
 import com.example.ui.components.EmptyStateGlass
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LumiBrandMark
+import com.example.ui.components.Settings3DAboutIcon
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
@@ -425,6 +426,8 @@ fun BackupRestoreScreen(
 @Composable
 fun AboutLumiScreen(onBack: () -> Unit) {
     val glass = LocalLumiGlass.current
+    val primaryInk = MaterialTheme.colorScheme.onSurface
+    val secondaryInk = glass.mutedInk
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -443,19 +446,29 @@ fun AboutLumiScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        LumiBrandMark(size = 64.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LumiBrandMark(size = 64.dp)
+                            Settings3DAboutIcon(size = 54.dp, isDark = glass.isDark)
+                        }
                         Spacer(modifier = Modifier.height(14.dp))
-                        Text("Messages", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "Version 1.0.0",
+                            text = "Messages",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = primaryInk
+                        )
+                        Text(
+                            text = "Version 1.0.0",
                             style = MaterialTheme.typography.bodySmall,
-                            color = glass.mutedInk
+                            color = secondaryInk
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            "A fast, clean Android SMS & MMS messenger designed with translucent Liquid Glass surfaces.",
+                            text = "A fast, clean Android SMS & MMS messenger designed with translucent Liquid Glass surfaces.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = glass.mutedInk
+                            color = secondaryInk
                         )
                     }
                 }
@@ -463,18 +476,31 @@ fun AboutLumiScreen(onBack: () -> Unit) {
             item {
                 GlassCard(shape = RoundedCornerShape(24.dp), padding = PaddingValues(18.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Privacy Guarantees", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                        Text(
+                            text = "Privacy Guarantees",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = primaryInk
+                        )
                         listOf(
-                            "No INTERNET permission declared in manifest",
-                            "No cloud database or remote sync",
-                            "No account registration required",
-                            "No advertising SDKs or analytics trackers",
-                            "Transparent on-device spam rule engine"
+                            "Optional online spam & link checks send only digits or domain names",
+                            "SMS message bodies and contacts never leave your device",
+                            "Full offline & limited-network spam protection with local caching",
+                            "No cloud database, remote sync, or account registration",
+                            "No advertising SDKs or analytics trackers"
                         ).forEach { line ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = glass.success, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = glass.success,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text(line, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = line,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = primaryInk
+                                )
                             }
                         }
                     }

@@ -184,19 +184,21 @@ class LumiCoreUnitTest {
     }
 
     @Test
-    fun `wallpaper catalog includes 20 themes per category including Beaches with unique IDs`() {
+    fun `wallpaper catalog includes 20 themes per category including Galaxies and Milky Way with zero anime`() {
         val entries = com.example.data.model.AppWallpaper.entries
-        assertEquals(141, entries.size)
+        assertEquals(161, entries.size)
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
+        assertTrue(entries.none { it.id.contains("anime", ignoreCase = true) })
 
         listOf(
             com.example.data.model.WallpaperCategory.NATURE,
             com.example.data.model.WallpaperCategory.OCEAN,
             com.example.data.model.WallpaperCategory.BEACH,
             com.example.data.model.WallpaperCategory.SPACE,
+            com.example.data.model.WallpaperCategory.GALAXY,
+            com.example.data.model.WallpaperCategory.MILKY_WAY,
             com.example.data.model.WallpaperCategory.MOON,
-            com.example.data.model.WallpaperCategory.BLACK_HOLE,
-            com.example.data.model.WallpaperCategory.ANIME
+            com.example.data.model.WallpaperCategory.BLACK_HOLE
         ).forEach { category ->
             assertEquals(
                 "Expected 20 wallpapers in ${category.name}",
@@ -204,6 +206,115 @@ class LumiCoreUnitTest {
                 com.example.data.model.AppWallpaper.countForCategory(category)
             )
         }
+    }
+
+    @Test
+    fun `phoneOriginLookup identifies flags countries states and business headers offline`() {
+        val mumbai = com.example.core.PhoneOriginLookup.lookup("+91 22 4000 1234")
+        assertEquals("🇮🇳", mumbai.flagEmoji)
+        assertEquals("India", mumbai.countryName)
+        assertEquals("Mumbai, Maharashtra", mumbai.stateOrRegion)
+
+        val dlt = com.example.core.PhoneOriginLookup.lookup("VM-HDFCBK")
+        assertEquals("🇮🇳", dlt.flagEmoji)
+        assertTrue(dlt.countryName.contains("DLT"))
+        assertEquals("Mumbai", dlt.stateOrRegion)
+
+        val sf = com.example.core.PhoneOriginLookup.lookup("+1 415 555 0199")
+        assertEquals("🇺🇸", sf.flagEmoji)
+        assertEquals("San Francisco, CA", sf.stateOrRegion)
+
+        val uae = com.example.core.PhoneOriginLookup.lookup("+971501234567")
+        assertEquals("🇦🇪", uae.flagEmoji)
+        assertEquals("United Arab Emirates", uae.countryName)
+
+        val telemarketer = com.example.core.PhoneOriginLookup.lookup("1409988776")
+        assertTrue(telemarketer.stateOrRegion?.contains("140") == true)
+    }
+
+    @Test
+    fun `spamDetector flags apk remote access and suspicious tld lures`() {
+        val detector = SpamDetector()
+        val apkScam = detector.analyze(
+            sender = "1409988776",
+            body = "Install update.apk or download AnyDesk to keep your account active http://bank-check.xyz",
+            isKnownContact = false
+        )
+        assertTrue(apkScam.isSuspicious)
+        assertTrue(apkScam.score >= 40)
+    }
+
+    @Test
+    fun `onlinePhoneIntelligence parses skipcalls and cloudflare security dns responses`() {
+        val spamJson = """{"number":"+14155550199","is_spam":true,"response_time_ms":84,"status_code":"SCAM","status_description":"Telemarketer report"}"""
+        val verdict = com.example.core.OnlinePhoneIntelligence.parseSkipCallsJson(spamJson)
+        assertEquals(true, verdict?.isSpam)
+        assertEquals("SCAM", verdict?.statusCode)
+        assertEquals("Telemarketer report", verdict?.statusDescription)
+
+        val cleanJson = """{"number":"+14155550100","is_spam":false,"response_time_ms":42}"""
+        val cleanVerdict = com.example.core.OnlinePhoneIntelligence.parseSkipCallsJson(cleanJson)
+        assertEquals(false, cleanVerdict?.isSpam)
+
+        val blockedDns = """{"Status":0,"Answer":[{"name":"bad.example","type":1,"data":"0.0.0.0"}]}"""
+        val safeDns = """{"Status":0,"Answer":[{"name":"ok.example","type":1,"data":"93.184.216.34"}]}"""
+        assertTrue(com.example.core.OnlinePhoneIntelligence.parseCloudflareSecurityDnsJson(blockedDns))
+        assertFalse(com.example.core.OnlinePhoneIntelligence.parseCloudflareSecurityDnsJson(safeDns))
+    }
+
+    @Test
+    fun `onlinePhoneIntelligence sanitizes digits extracts hosts and resolves offline fallbacks`() {
+        assertEquals("919876543210", com.example.core.OnlinePhoneIntelligence.sanitizePhoneDigits("+91 98765-43210"))
+        val hosts = com.example.core.OnlinePhoneIntelligence.extractUrlHosts(
+            "Verify now at https://secure-bank.xyz/login or bit.ly/claim123"
+        )
+        assertTrue(hosts.contains("secure-bank.xyz"))
+        assertTrue(hosts.contains("bit.ly"))
+
+        assertEquals(
+            com.example.core.LookupSource.CACHED_OFFLINE,
+            com.example.core.OnlinePhoneIntelligence.resolveFallbackSource(
+                networkStatus = com.example.core.NetworkStatus.OFFLINE,
+                hasCachedResult = true
+            )
+        )
+        assertEquals(
+            com.example.core.LookupSource.LIMITED_FALLBACK,
+            com.example.core.OnlinePhoneIntelligence.resolveFallbackSource(
+                networkStatus = com.example.core.NetworkStatus.LIMITED,
+                hasCachedResult = false
+            )
+        )
+        assertEquals(
+            com.example.core.LookupSource.OFFLINE_RULES,
+            com.example.core.OnlinePhoneIntelligence.resolveFallbackSource(
+                networkStatus = com.example.core.NetworkStatus.OFFLINE,
+                hasCachedResult = false
+            )
+        )
+    }
+
+    @Test
+    fun `phoneOriginLookup identifies food delivery shops banks telecoms and individuals`() {
+        val zomato = com.example.core.PhoneOriginLookup.lookup("VM-ZOMATO")
+        assertEquals("Zomato", zomato.entityName)
+        assertEquals("Food Delivery", zomato.entityCategory)
+
+        val amazon = com.example.core.PhoneOriginLookup.lookup("AX-AMZNIN")
+        assertEquals("Amazon", amazon.entityName)
+        assertEquals("Shop / E-Commerce", amazon.entityCategory)
+
+        val hdfc = com.example.core.PhoneOriginLookup.lookup("VM-HDFCBK")
+        assertEquals("HDFC Bank", hdfc.entityName)
+        assertEquals("Bank / Finance", hdfc.entityCategory)
+
+        val jio = com.example.core.PhoneOriginLookup.lookup("JD-JIOINF")
+        assertEquals("Jio", jio.entityName)
+        assertEquals("Telecom Operator", jio.entityCategory)
+
+        val personal = com.example.core.PhoneOriginLookup.lookup("+919876543210")
+        assertEquals(null, personal.entityName)
+        assertEquals("Individual", personal.entityCategory)
     }
 }
 

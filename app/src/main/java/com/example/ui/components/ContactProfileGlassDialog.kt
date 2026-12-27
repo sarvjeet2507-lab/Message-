@@ -65,6 +65,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import android.os.Build
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.ui.draw.blur
+import com.example.core.PhoneOriginLookup
 import com.example.data.model.ContactProfile
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.theme.LumiCyanHighlight
@@ -96,30 +100,11 @@ fun ContactProfileGlassDialog(
     val glass = LocalLumiGlass.current
     val scrollState = rememberScrollState()
 
-    val outerScrim = remember(glass.isDark, glass.isHighDark) {
-        when {
-            glass.isHighDark -> Color(0xDF020203)
-            glass.isDark -> Color(0xCC06090F)
-            else -> Color(0x88E6F1FC)
-        }
-    }
-    val heroCardBrush = remember(glass.isDark, glass.isHighDark) {
-        Brush.verticalGradient(
-            colors = when {
-                glass.isHighDark -> listOf(Color(0xF00B0B0F), Color(0xEB060609))
-                glass.isDark -> listOf(Color(0xEB1B202B), Color(0xE011151D))
-                else -> listOf(Color(0xF0FFFFFF), Color(0xD6F0F7FF))
-            }
-        )
-    }
-    val glassBorderBrush = remember(glass.isDark) {
-        Brush.linearGradient(
-            colors = if (glass.isDark) {
-                listOf(Color(0x66FFFFFF), Color(0x337CB8FF), Color(0x4D56CCF2))
-            } else {
-                listOf(Color.White, Color(0x8893C5FD), Color(0xE6FFFFFF))
-            }
-        )
+    val outerScrim = frostedScrimColor()
+    val heroCardBrush = frostedPanelFillBrush()
+    val glassBorderBrush = frostedPanelBorderBrush()
+    val originInfo = remember(profile.primaryPhone, profile.isSavedContact) {
+        PhoneOriginLookup.lookup(profile.primaryPhone, profile.isSavedContact)
     }
 
     Dialog(
@@ -171,6 +156,14 @@ fun ContactProfileGlassDialog(
                         .border(1.2.dp, glassBorderBrush, RoundedCornerShape(32.dp))
                         .padding(horizontal = 20.dp, vertical = 20.dp)
                 ) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(if (glass.isDark) Color(0x141E293B) else Color(0x1CE0EEFF))
+                                .blur(20.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
@@ -368,6 +361,20 @@ fun ContactProfileGlassDialog(
                                 )
                             }
                         }
+
+                        ProfileDetailRow(
+                            icon = Icons.Rounded.Public,
+                            tint = Color(0xFF0EA5E9),
+                            label = "Origin Info (Offline)",
+                            value = buildString {
+                                append(originInfo.summaryLine)
+                                append(" • ")
+                                append(originInfo.senderKind)
+                            },
+                            testTag = "profile_origin_row"
+                        )
+
+                        HorizontalDivider(color = glass.borderBottom.copy(alpha = 0.45f))
 
                         ProfileDetailRow(
                             icon = Icons.Rounded.Cake,

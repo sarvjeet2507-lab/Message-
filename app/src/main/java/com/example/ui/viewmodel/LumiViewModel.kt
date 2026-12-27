@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.AppContainer
 import com.example.core.DisplayOptimizationStatus
+import com.example.core.NetworkStatus
+import com.example.core.PhoneIntelligenceResult
 import com.example.core.PhoneNumberUtils
 import com.example.data.model.BlockedNumber
 import com.example.data.model.ContactInfo
@@ -119,6 +121,22 @@ class LumiViewModel(
 
     val isKeystoreAvailable: Boolean
         get() = container.keystoreCrypto.isKeystoreAvailable()
+
+    fun getNetworkStatus(): NetworkStatus = container.phoneIntelligence.currentNetworkStatus()
+
+    suspend fun lookupPhoneIntelligence(
+        rawAddress: String,
+        savedContactName: String? = null,
+        bodyForLinks: String? = null,
+        forceRefresh: Boolean = false
+    ): PhoneIntelligenceResult {
+        return container.phoneIntelligence.lookup(
+            rawAddress = rawAddress,
+            savedContactName = savedContactName,
+            bodyForLinks = bodyForLinks,
+            forceRefresh = forceRefresh
+        )
+    }
 
     val inboxQuery = MutableStateFlow("")
     val chatsQuery = MutableStateFlow("")
@@ -373,6 +391,24 @@ class LumiViewModel(
         }
     }
 
+    fun saveOutgoingMmsMessage(
+        recipient: String,
+        mediaUri: Uri,
+        caption: String,
+        subscriptionId: Int = settings.value.preferredSimId,
+        onSaved: (SmsMessage) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val saved = container.messageRepository.saveOutgoingMmsMessage(
+                recipient = recipient,
+                mediaUri = mediaUri.toString(),
+                caption = caption,
+                subscriptionId = subscriptionId
+            )
+            onSaved(saved)
+        }
+    }
+
     fun createDialIntent(phoneNumber: String): Intent? {
         val sanitized = PhoneNumberUtils.sanitizeForDialer(phoneNumber)
         if (sanitized.isBlank()) return null
@@ -418,6 +454,26 @@ class LumiViewModel(
         viewModelScope.launch {
             container.messageRepository.moveConversationToRecentlyDeleted(threadKey)
             _events.emit("Conversation moved to Recently Deleted (kept for 60 days).")
+        }
+    }
+
+    fun deleteMessages(dedupKeys: Collection<String>) {
+        if (dedupKeys.isEmpty()) return
+        viewModelScope.launch {
+            dedupKeys.forEach { key ->
+                container.messageRepository.moveMessageToRecentlyDeleted(key)
+            }
+            _events.emit("${dedupKeys.size} message(s) moved to Recently Deleted.")
+        }
+    }
+
+    fun deleteConversations(threadKeys: Collection<String>) {
+        if (threadKeys.isEmpty()) return
+        viewModelScope.launch {
+            threadKeys.forEach { key ->
+                container.messageRepository.moveConversationToRecentlyDeleted(key)
+            }
+            _events.emit("${threadKeys.size} conversation(s) moved to Recently Deleted.")
         }
     }
 
@@ -495,6 +551,10 @@ class LumiViewModel(
 
     fun setSpamProtectorEnabled(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setSpamProtectorEnabled(enabled) }
+    }
+
+    fun setShowSpamMessages(show: Boolean) {
+        viewModelScope.launch { container.preferences.setShowSpamMessages(show) }
     }
 
     fun setHideNotificationPreviews(hidden: Boolean) {

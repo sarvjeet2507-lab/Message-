@@ -17,7 +17,9 @@
         android:name="android.hardware.location.gps"
         android:required="false" />
 
-    <!-- Core SMS / MMS / Telephony & Chat Media permissions (no INTERNET or broad storage permissions) -->
+    <!-- Core SMS / MMS / Telephony, Chat Media & optional Online Spam/Threat Check permissions (no broad storage permissions) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />

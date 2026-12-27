@@ -8,7 +8,8 @@ enum class WallpaperCategory(val label: String) {
     SPACE("Space"),
     MOON("Moon"),
     BLACK_HOLE("Black Hole"),
-    ANIME("Anime"),
+    GALAXY("Galaxies"),
+    MILKY_WAY("Milky Way"),
     BEACH("Beaches")
 }
 
@@ -32,13 +33,12 @@ enum class WallpaperBaseArt {
     MOON_CRESCENT,
     BLACK_HOLE_GOLD,
     BLACK_HOLE_VIOLET,
-    ANIME_INFINITE,
-    ANIME_SHADOW,
-    ANIME_RONIN,
-    ANIME_SPIRIT,
-    ANIME_AZURE,
-    ANIME_CRIMSON,
-    ANIME_GOLD
+    GALAXY_ANDROMEDA,
+    GALAXY_CRIMSON,
+    GALAXY_EMERALD,
+    MILKYWAY_CORE,
+    MILKYWAY_AURORA,
+    MILKYWAY_DESERT
 }
 
 enum class WallpaperOverlayStyle {
@@ -226,31 +226,55 @@ data class AppWallpaper(
             bhItem("bh_noir_gravity", "Absolute Zero", WallpaperBaseArt.BLACK_HOLE_GOLD, 0xFFCBD5E1, 0xFF64748B, hue = 0f, sat = 0.05f, bright = -26f, tint = 0xFF020203, tintA = 0.44f, mirror = true)
         )
 
-        // ── 20 ANIME WALLPAPERS & THEMES (popular character archetypes) ─────────
-        private val animeEntries: List<AppWallpaper> = listOf(
-            animeItem("anime_infinite", "Infinite Sorcerer", WallpaperBaseArt.ANIME_INFINITE, 0xFF38BDF8, 0xFFA855F7, isHero = true, overlay = WallpaperOverlayStyle.STARS),
-            animeItem("anime_shadow", "Shadow Sovereign", WallpaperBaseArt.ANIME_SHADOW, 0xFF8B5CF6, 0xFF38BDF8, isHero = true, overlay = WallpaperOverlayStyle.STARS),
-            animeItem("anime_ronin", "Storm Ronin", WallpaperBaseArt.ANIME_RONIN, 0xFFEF4444, 0xFFF97316, isHero = true, overlay = WallpaperOverlayStyle.PETALS),
-            animeItem("anime_spirit", "Celestial Maiden", WallpaperBaseArt.ANIME_SPIRIT, 0xFFEC4899, 0xFF818CF8, isHero = true, overlay = WallpaperOverlayStyle.PETALS),
-            animeItem("anime_azure", "Lightning Spear Hero", WallpaperBaseArt.ANIME_AZURE, 0xFF0EA5E9, 0xFF38BDF8, isHero = true, overlay = WallpaperOverlayStyle.CRESCENT_GLOW),
-            animeItem("anime_crimson", "Crimson Torii Blade", WallpaperBaseArt.ANIME_CRIMSON, 0xFFDC2626, 0xFFFB7185, isHero = true, overlay = WallpaperOverlayStyle.PETALS),
-            animeItem("anime_gold", "Golden Super Warrior", WallpaperBaseArt.ANIME_GOLD, 0xFFF59E0B, 0xFFFACC15, isHero = true, overlay = WallpaperOverlayStyle.SUNBEAMS),
-            animeItem("anime_hollow_purple", "Hollow Violet", WallpaperBaseArt.ANIME_INFINITE, 0xFFA855F7, 0xFFEC4899, hue = 48f, sat = 1.32f, tint = 0xFF581C87, tintA = 0.24f, mirror = true, overlay = WallpaperOverlayStyle.EVENT_HORIZON),
-            animeItem("anime_monarch_blue", "Azure Monarch", WallpaperBaseArt.ANIME_SHADOW, 0xFF2563EB, 0xFF00E5FF, hue = -42f, sat = 1.30f, tint = 0xFF1E3A8A, tintA = 0.24f, mirror = true, overlay = WallpaperOverlayStyle.STARS),
-            animeItem("anime_flame_hashira", "Blazing Flame Blade", WallpaperBaseArt.ANIME_CRIMSON, 0xFFF97316, 0xFFFACC15, hue = 24f, sat = 1.35f, tint = 0xFF9A3412, tintA = 0.22f, mirror = true, scale = 1.10f),
-            animeItem("anime_ultra_silver", "Ultra Silver Instinct", WallpaperBaseArt.ANIME_GOLD, 0xFF93C5FD, 0xFFE2E8F0, hue = -140f, sat = 0.42f, bright = 4f, tint = 0xFF1E293B, tintA = 0.24f, mirror = true, overlay = WallpaperOverlayStyle.STARS),
-            animeItem("anime_thunder_breath", "Thunder Flash", WallpaperBaseArt.ANIME_GOLD, 0xFFEAB308, 0xFF38BDF8, hue = 12f, sat = 1.28f, tint = 0xFF854D0E, tintA = 0.18f, scale = 1.12f),
-            animeItem("anime_emerald_shinobi", "Jade Shinobi", WallpaperBaseArt.ANIME_RONIN, 0xFF10B981, 0xFF2DD4BF, hue = 112f, sat = 1.24f, tint = 0xFF065F46, tintA = 0.24f, mirror = true),
-            animeItem("anime_blood_shogun", "Crimson Eclipse Blade", WallpaperBaseArt.ANIME_CRIMSON, 0xFFB91C1C, 0xFFEF4444, hue = -8f, sat = 1.40f, bright = -10f, tint = 0xFF450A0A, tintA = 0.28f, scale = 1.14f),
-            animeItem("anime_frost_valkyrie", "Frost Valkyrie", WallpaperBaseArt.ANIME_AZURE, 0xFF67E8F9, 0xFF93C5FD, hue = -18f, sat = 0.90f, bright = 8f, tint = 0xFF0369A1, tintA = 0.18f, mirror = true, scale = 1.10f),
-            animeItem("anime_sakura_spirit", "Sakura Shrine Spirit", WallpaperBaseArt.ANIME_SPIRIT, 0xFFF43F5E, 0xFFF472B6, hue = 18f, sat = 1.25f, tint = 0xFF9D174D, tintA = 0.22f, mirror = true, overlay = WallpaperOverlayStyle.PETALS),
-            animeItem("anime_phantom_knight", "Phantom Shadow Knight", WallpaperBaseArt.ANIME_SHADOW, 0xFF6366F1, 0xFFEC4899, hue = 22f, sat = 1.22f, bright = -14f, tint = 0xFF1E1B4B, tintA = 0.30f, scale = 1.12f),
-            animeItem("anime_astral_sage", "Astral Six Eyes", WallpaperBaseArt.ANIME_INFINITE, 0xFF06B6D4, 0xFF38BDF8, hue = -28f, sat = 1.28f, tint = 0xFF075985, tintA = 0.20f, scale = 1.12f, overlay = WallpaperOverlayStyle.CRESCENT_GLOW),
-            animeItem("anime_solar_reaper", "Solar Demon Hunter", WallpaperBaseArt.ANIME_RONIN, 0xFFF97316, 0xFFEF4444, hue = -18f, sat = 1.32f, tint = 0xFF7C2D12, tintA = 0.24f, scale = 1.14f, overlay = WallpaperOverlayStyle.SUNBEAMS),
-            animeItem("anime_violet_tempest", "Violet Tempest Mage", WallpaperBaseArt.ANIME_AZURE, 0xFF8B5CF6, 0xFFC084FC, hue = 62f, sat = 1.30f, tint = 0xFF4C1D95, tintA = 0.26f, scale = 1.10f, overlay = WallpaperOverlayStyle.STARS)
+        // ── 20 GALAXY WALLPAPERS & THEMES (8K Ultra HD) ─────────────────────────
+        private val galaxyEntries: List<AppWallpaper> = listOf(
+            galaxyItem("galaxy_andromeda", "Andromeda Spiral", WallpaperBaseArt.GALAXY_ANDROMEDA, 0xFF38BDF8, 0xFF818CF8, isHero = true, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_crimson", "Crimson Spiral", WallpaperBaseArt.GALAXY_CRIMSON, 0xFFEF4444, 0xFFF43F5E, isHero = true, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_emerald", "Emerald Barred Spiral", WallpaperBaseArt.GALAXY_EMERALD, 0xFF10B981, 0xFF06B6D4, isHero = true, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_sapphire_whirlpool", "Sapphire Whirlpool", WallpaperBaseArt.SPACE_GALAXY, 0xFF2563EB, 0xFF38BDF8, isHero = true, hue = -14f, sat = 1.24f, tint = 0xFF1E3A8A, tintA = 0.22f, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_violet_core", "Violet Core", WallpaperBaseArt.GALAXY_ANDROMEDA, 0xFF8B5CF6, 0xFFC084FC, hue = 36f, sat = 1.30f, tint = 0xFF4C1D95, tintA = 0.24f, mirror = true, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_rose_gold", "Rose Gold Spiral", WallpaperBaseArt.GALAXY_CRIMSON, 0xFFEC4899, 0xFFF59E0B, hue = 22f, sat = 1.28f, tint = 0xFF831843, tintA = 0.22f, mirror = true, scale = 1.10f),
+            galaxyItem("galaxy_cyan_vortex", "Cyan Vortex", WallpaperBaseArt.GALAXY_EMERALD, 0xFF06B6D4, 0xFF38BDF8, hue = 18f, sat = 1.32f, tint = 0xFF0C4A6E, tintA = 0.20f, mirror = true, scale = 1.08f),
+            galaxyItem("galaxy_amber_arms", "Golden Dust Arms", WallpaperBaseArt.GALAXY_ANDROMEDA, 0xFFF59E0B, 0xFFFACC15, hue = 135f, sat = 1.26f, tint = 0xFF78350F, tintA = 0.24f, scale = 1.12f),
+            galaxyItem("galaxy_magenta_quasar", "Magenta Quasar", WallpaperBaseArt.GALAXY_CRIMSON, 0xFFD946EF, 0xFFA855F7, hue = -38f, sat = 1.32f, tint = 0xFF701A75, tintA = 0.26f, scale = 1.14f, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_teal_nebula", "Teal Starburst", WallpaperBaseArt.GALAXY_EMERALD, 0xFF14B8A6, 0xFF34D399, hue = -22f, sat = 1.28f, tint = 0xFF115E59, tintA = 0.22f, scale = 1.12f),
+            galaxyItem("galaxy_indigo_halo", "Indigo Halo", WallpaperBaseArt.GALAXY_ANDROMEDA, 0xFF6366F1, 0xFF38BDF8, hue = 16f, sat = 1.22f, bright = -10f, tint = 0xFF1E1B4B, tintA = 0.30f, scale = 1.14f, overlay = WallpaperOverlayStyle.CRESCENT_GLOW),
+            galaxyItem("galaxy_scarlet_nova", "Scarlet Supercluster", WallpaperBaseArt.GALAXY_CRIMSON, 0xFFDC2626, 0xFFF97316, hue = 10f, sat = 1.38f, bright = -8f, tint = 0xFF450A0A, tintA = 0.30f, mirror = true),
+            galaxyItem("galaxy_arctic_spiral", "Arctic Frost Spiral", WallpaperBaseArt.GALAXY_EMERALD, 0xFF67E8F9, 0xFF60A5FA, hue = 32f, sat = 0.92f, bright = 4f, tint = 0xFF0369A1, tintA = 0.18f, mirror = true, scale = 1.12f),
+            galaxyItem("galaxy_obsidian_disk", "Obsidian Galaxy", WallpaperBaseArt.GALAXY_ANDROMEDA, 0xFF64748B, 0xFF38BDF8, hue = 0f, sat = 0.22f, bright = -22f, tint = 0xFF020617, tintA = 0.36f, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_solar_flare", "Solar Flare Disk", WallpaperBaseArt.GALAXY_CRIMSON, 0xFFF97316, 0xFFFBBF24, hue = 36f, sat = 1.34f, tint = 0xFF9A3412, tintA = 0.22f, scale = 1.08f),
+            galaxyItem("galaxy_jade_cosmos", "Jade Cosmos", WallpaperBaseArt.GALAXY_EMERALD, 0xFF22C55E, 0xFF10B981, hue = -42f, sat = 1.30f, bright = -6f, tint = 0xFF064E3B, tintA = 0.26f, scale = 1.16f),
+            galaxyItem("galaxy_sombrero_blue", "Cobalt Sombrero", WallpaperBaseArt.SPACE_GALAXY, 0xFF0EA5E9, 0xFF6366F1, hue = 22f, sat = 1.24f, bright = -8f, tint = 0xFF1E3A8A, tintA = 0.26f, mirror = true, overlay = WallpaperOverlayStyle.EVENT_HORIZON),
+            galaxyItem("galaxy_plum_spiral", "Plum Stardust", WallpaperBaseArt.GALAXY_CRIMSON, 0xFFA855F7, 0xFFEC4899, hue = -62f, sat = 1.24f, bright = -10f, tint = 0xFF581C87, tintA = 0.28f, mirror = true),
+            galaxyItem("galaxy_electric_arms", "Electric Spiral", WallpaperBaseArt.GALAXY_EMERALD, 0xFF3B82F6, 0xFF00E5FF, hue = 48f, sat = 1.38f, tint = 0xFF172554, tintA = 0.24f, overlay = WallpaperOverlayStyle.STARS),
+            galaxyItem("galaxy_deep_triangulum", "Triangulum Deep", WallpaperBaseArt.GALAXY_ANDROMEDA, 0xFF818CF8, 0xFFF472B6, hue = -26f, sat = 1.18f, bright = -12f, tint = 0xFF0F172A, tintA = 0.30f, mirror = true, scale = 1.15f)
         )
 
-        val entries: List<AppWallpaper> = buildList(141) {
+        // ── 20 MILKY WAY WALLPAPERS & THEMES (8K Ultra HD) ──────────────────────
+        private val milkyWayEntries: List<AppWallpaper> = listOf(
+            milkyWayItem("mw_golden_core", "Golden Core Reflection", WallpaperBaseArt.MILKYWAY_CORE, 0xFFF59E0B, 0xFF38BDF8, isHero = true, overlay = WallpaperOverlayStyle.STARS),
+            milkyWayItem("mw_aurora_peaks", "Aurora Alpine Band", WallpaperBaseArt.MILKYWAY_AURORA, 0xFF14B8A6, 0xFF34D399, isHero = true, overlay = WallpaperOverlayStyle.AURORA),
+            milkyWayItem("mw_canyon_arch", "Red Canyon Arch", WallpaperBaseArt.MILKYWAY_DESERT, 0xFFA855F7, 0xFFF97316, isHero = true, overlay = WallpaperOverlayStyle.STARS),
+            milkyWayItem("mw_sapphire_rift", "Sapphire Dark Rift", WallpaperBaseArt.MILKYWAY_CORE, 0xFF3B82F6, 0xFF60A5FA, hue = -168f, sat = 1.18f, tint = 0xFF1E3A8A, tintA = 0.24f, mirror = true, overlay = WallpaperOverlayStyle.STARS),
+            milkyWayItem("mw_emerald_ridge", "Emerald Ridge Glow", WallpaperBaseArt.MILKYWAY_AURORA, 0xFF10B981, 0xFF2DD4BF, hue = -18f, sat = 1.30f, tint = 0xFF065F46, tintA = 0.22f, mirror = true, scale = 1.08f),
+            milkyWayItem("mw_violet_desert", "Amethyst Desert Sky", WallpaperBaseArt.MILKYWAY_DESERT, 0xFF8B5CF6, 0xFFC084FC, hue = -26f, sat = 1.28f, tint = 0xFF4C1D95, tintA = 0.26f, mirror = true, scale = 1.10f),
+            milkyWayItem("mw_amber_mirror", "Amber Mirror Lake", WallpaperBaseArt.MILKYWAY_CORE, 0xFFEA580C, 0xFFFBBF24, hue = 14f, sat = 1.32f, tint = 0xFF7C2D12, tintA = 0.20f, scale = 1.12f),
+            milkyWayItem("mw_cyan_glacier", "Cyan Glacier Sky", WallpaperBaseArt.MILKYWAY_AURORA, 0xFF06B6D4, 0xFF38BDF8, hue = 22f, sat = 1.24f, tint = 0xFF0C4A6E, tintA = 0.22f, scale = 1.12f, overlay = WallpaperOverlayStyle.STARS),
+            milkyWayItem("mw_crimson_horizon", "Crimson Star Canyon", WallpaperBaseArt.MILKYWAY_DESERT, 0xFFEF4444, 0xFFF43F5E, hue = 32f, sat = 1.32f, bright = -6f, tint = 0xFF7F1D1D, tintA = 0.24f, scale = 1.14f),
+            milkyWayItem("mw_obsidian_band", "Obsidian Galactic Band", WallpaperBaseArt.MILKYWAY_CORE, 0xFF64748B, 0xFF94A3B8, hue = 0f, sat = 0.20f, bright = -22f, tint = 0xFF020617, tintA = 0.36f, overlay = WallpaperOverlayStyle.STARS),
+            milkyWayItem("mw_indigo_aurora", "Indigo Aurora Arc", WallpaperBaseArt.MILKYWAY_AURORA, 0xFF6366F1, 0xFF818CF8, hue = 58f, sat = 1.26f, bright = -8f, tint = 0xFF1E1B4B, tintA = 0.28f, mirror = true, overlay = WallpaperOverlayStyle.AURORA),
+            milkyWayItem("mw_rose_dunes", "Rose Dusk Dunes", WallpaperBaseArt.MILKYWAY_DESERT, 0xFFEC4899, 0xFFFB7185, hue = -48f, sat = 1.25f, tint = 0xFF831843, tintA = 0.24f, overlay = WallpaperOverlayStyle.STARS),
+            milkyWayItem("mw_copper_summit", "Copper Summit Band", WallpaperBaseArt.MILKYWAY_CORE, 0xFFF97316, 0xFFF59E0B, hue = 22f, sat = 1.26f, bright = -10f, tint = 0xFF78350F, tintA = 0.26f, mirror = true, scale = 1.10f),
+            milkyWayItem("mw_mint_night", "Mint Polar Sky", WallpaperBaseArt.MILKYWAY_AURORA, 0xFF34D399, 0xFF67E8F9, hue = -36f, sat = 1.18f, bright = 2f, tint = 0xFF047857, tintA = 0.18f, scale = 1.14f),
+            milkyWayItem("mw_gold_mesa", "Golden Mesa Stars", WallpaperBaseArt.MILKYWAY_DESERT, 0xFFEAB308, 0xFFF97316, hue = 68f, sat = 1.30f, tint = 0xFF92400E, tintA = 0.22f, mirror = true, scale = 1.08f),
+            milkyWayItem("mw_teal_reflection", "Teal Star Reflection", WallpaperBaseArt.MILKYWAY_CORE, 0xFF0D9488, 0xFF22D3EE, hue = -124f, sat = 1.22f, tint = 0xFF134E4A, tintA = 0.24f, scale = 1.14f),
+            milkyWayItem("mw_violet_aurora", "Violet Northern Band", WallpaperBaseArt.MILKYWAY_AURORA, 0xFFA855F7, 0xFFEC4899, hue = 96f, sat = 1.26f, bright = -6f, tint = 0xFF581C87, tintA = 0.26f, overlay = WallpaperOverlayStyle.AURORA),
+            milkyWayItem("mw_midnight_mesa", "Midnight Mesa", WallpaperBaseArt.MILKYWAY_DESERT, 0xFF38BDF8, 0xFF6366F1, hue = -96f, sat = 1.15f, bright = -14f, tint = 0xFF020617, tintA = 0.34f, overlay = WallpaperOverlayStyle.CRESCENT_GLOW),
+            milkyWayItem("mw_silver_arch", "Silver Galactic Arch", WallpaperBaseArt.MILKYWAY_CORE, 0xFF94A3B8, 0xFF60A5FA, hue = 0f, sat = 0.32f, bright = -6f, tint = 0xFF0F172A, tintA = 0.22f, mirror = true),
+            milkyWayItem("mw_cobalt_aurora", "Cobalt Star Valley", WallpaperBaseArt.MILKYWAY_AURORA, 0xFF2563EB, 0xFF38BDF8, hue = 42f, sat = 1.32f, bright = -10f, tint = 0xFF172554, tintA = 0.28f, mirror = true, scale = 1.12f)
+        )
+
+        val entries: List<AppWallpaper> = buildList(161) {
             add(DEFAULT)
             addAll(natureEntries)
             addAll(oceanEntries)
@@ -258,7 +282,8 @@ data class AppWallpaper(
             addAll(spaceEntries)
             addAll(moonEntries)
             addAll(blackHoleEntries)
-            addAll(animeEntries)
+            addAll(galaxyEntries)
+            addAll(milkyWayEntries)
         }
 
         private val byIdMap: Map<String, AppWallpaper> = entries.associateBy { it.id }
@@ -447,7 +472,7 @@ data class AppWallpaper(
             isHeroOriginal = isHero
         )
 
-        private fun animeItem(
+        private fun galaxyItem(
             id: String,
             title: String,
             base: WallpaperBaseArt,
@@ -465,8 +490,42 @@ data class AppWallpaper(
         ) = AppWallpaper(
             id = id,
             title = title,
-            subtitle = "Anime • 8K Ultra HD Theme",
-            category = WallpaperCategory.ANIME,
+            subtitle = "Galaxy • 8K Ultra HD Theme",
+            category = WallpaperCategory.GALAXY,
+            accentHex = accent,
+            secondaryAccentHex = secondary,
+            baseArt = base,
+            hueShiftDeg = hue,
+            saturation = sat,
+            brightness = bright,
+            tintHex = tint,
+            tintAlpha = tintA,
+            overlayStyle = overlay,
+            mirrorX = mirror,
+            scale = scale,
+            isHeroOriginal = isHero
+        )
+
+        private fun milkyWayItem(
+            id: String,
+            title: String,
+            base: WallpaperBaseArt,
+            accent: Long,
+            secondary: Long,
+            hue: Float = 0f,
+            sat: Float = 1.0f,
+            bright: Float = 0f,
+            tint: Long = 0x00000000L,
+            tintA: Float = 0f,
+            overlay: WallpaperOverlayStyle = WallpaperOverlayStyle.NONE,
+            mirror: Boolean = false,
+            scale: Float = 1.0f,
+            isHero: Boolean = false
+        ) = AppWallpaper(
+            id = id,
+            title = title,
+            subtitle = "Milky Way • 8K Ultra HD Theme",
+            category = WallpaperCategory.MILKY_WAY,
             accentHex = accent,
             secondaryAccentHex = secondary,
             baseArt = base,

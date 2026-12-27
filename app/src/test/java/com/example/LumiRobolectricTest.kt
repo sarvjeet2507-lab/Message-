@@ -63,13 +63,17 @@ class LumiRobolectricTest {
     }
 
     @Test
-    fun `manifest enforces local-only privacy without INTERNET permission`() {
+    fun `manifest declares least-privilege SMS and online spam-check permissions`() {
         val pkgInfo = context.packageManager.getPackageInfo(
             context.packageName,
             PackageManager.GET_PERMISSIONS
         )
         val perms = pkgInfo.requestedPermissions.orEmpty().toSet()
-        assertFalse("LUMI must not request INTERNET permission", "android.permission.INTERNET" in perms)
+        assertTrue("android.permission.INTERNET" in perms)
+        assertTrue("android.permission.ACCESS_NETWORK_STATE" in perms)
+        assertFalse("android.permission.READ_EXTERNAL_STORAGE" in perms)
+        assertFalse("android.permission.READ_MEDIA_IMAGES" in perms)
+        assertFalse("android.permission.READ_MEDIA_VIDEO" in perms)
         assertTrue("android.permission.READ_SMS" in perms)
         assertTrue("android.permission.SEND_SMS" in perms)
         assertTrue("android.permission.READ_CONTACTS" in perms)

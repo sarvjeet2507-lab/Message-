@@ -307,6 +307,33 @@ class MessageRepository(
         entity.toDomain()
     }
 
+    suspend fun saveOutgoingMmsMessage(
+        recipient: String,
+        mediaUri: String,
+        caption: String,
+        subscriptionId: Int = -1
+    ): SmsMessage = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val key = PhoneNumberUtils.normalizeKey(recipient)
+        val displayBody = caption.ifBlank { "MMS attachment" }
+        val dedupKey = PhoneNumberUtils.buildMessageDedupKey(key, "$displayBody|$mediaUri", now, isIncoming = false)
+        val entity = CachedMessageEntity(
+            dedupKey = dedupKey,
+            threadKey = key,
+            address = recipient.trim(),
+            body = displayBody,
+            timestamp = now,
+            isIncoming = false,
+            isRead = true,
+            status = MessageStatus.SENT.name,
+            subscriptionId = subscriptionId,
+            isMms = true,
+            mediaUri = mediaUri
+        )
+        dao.insertMessageIgnoreDuplicate(entity)
+        entity.toDomain()
+    }
+
     suspend fun sendSmsMessage(
         recipient: String,
         body: String,

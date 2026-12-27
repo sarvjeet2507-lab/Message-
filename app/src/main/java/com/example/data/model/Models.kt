@@ -129,6 +129,7 @@ data class LumiSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val darkModeLevel: DarkModeLevel = DarkModeLevel.MEDIUM,
     val spamProtectorEnabled: Boolean = true,
+    val showSpamMessages: Boolean = true,
     val hideNotificationPreviews: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,

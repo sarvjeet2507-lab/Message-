@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,18 +57,25 @@ import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -100,11 +110,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -114,6 +129,7 @@ import com.example.core.AttachmentMeta
 import com.example.core.ChatShareHelper
 import com.example.core.FormatUtils
 import com.example.core.PhoneNumberUtils
+import com.example.core.PhoneOriginLookup
 import com.example.data.model.AppWallpaper
 import com.example.data.model.ContactProfile
 import com.example.data.model.DarkModeLevel
@@ -129,6 +145,10 @@ import com.example.ui.components.ContactAvatar
 import com.example.ui.components.ContactProfileGlassDialog
 import com.example.ui.components.DefaultSmsBanner
 import com.example.ui.components.EmojiPickerPanel
+import com.example.ui.components.FrostedActionItem
+import com.example.ui.components.FrostedConfirmDialog
+import com.example.ui.components.FrostedGlassActionMenuDialog
+import com.example.ui.components.FrostedMultiSelectBar
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassScheduleMessageDialog
 import com.example.ui.components.GlassSearchBar
@@ -169,6 +189,7 @@ fun ConversationScreen(
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showDetailsSheet by remember { mutableStateOf(false) }
+    var showProfileMenu by remember { mutableStateOf(false) }
     var showChatWallpaperPicker by remember { mutableStateOf(false) }
     var loadedProfile by remember(address) { mutableStateOf<ContactProfile?>(null) }
     var isLoadingProfile by remember(address) { mutableStateOf(false) }
@@ -177,12 +198,18 @@ fun ConversationScreen(
     var isFetchingLocation by remember { mutableStateOf(false) }
     var showEmojiPicker by rememberSaveable { mutableStateOf(false) }
     var showScheduleDialog by remember { mutableStateOf(false) }
-    var pendingDeleteMessage by remember { mutableStateOf<SmsMessage?>(null) }
+    var messageActionTarget by remember { mutableStateOf<SmsMessage?>(null) }
+    var selectedMessageKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingBulkDeleteKeys by remember { mutableStateOf<List<String>?>(null) }
     var showDeleteConversationConfirm by remember { mutableStateOf(false) }
     var pendingMediaMeta by remember { mutableStateOf<AttachmentMeta?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var selectedSimId by remember(settings.preferredSimId) {
         mutableIntStateOf(settings.preferredSimId)
+    }
+    val isSelectionMode = selectedMessageKeys.isNotEmpty()
+    BackHandler(enabled = isSelectionMode) {
+        selectedMessageKeys = emptySet()
     }
 
     val customChatWallpaperId = settings.chatWallpapers[threadKey]
@@ -436,18 +463,18 @@ fun ConversationScreen(
                         if (glass.isDark) {
                             when (glass.darkLevel) {
                                 DarkModeLevel.LOW -> Brush.verticalGradient(
-                                    listOf(Color(0x52000000), Color(0x28000000), Color(0x47000000))
+                                    listOf(Color(0x1C000000), Color(0x0D000000), Color(0x20000000))
                                 )
                                 DarkModeLevel.MEDIUM -> Brush.verticalGradient(
-                                    listOf(Color(0x78000000), Color(0x4A000000), Color(0x7A000000))
+                                    listOf(Color(0x33000000), Color(0x1C000000), Color(0x36000000))
                                 )
                                 DarkModeLevel.HIGH -> Brush.verticalGradient(
-                                    listOf(Color(0xA8000000), Color(0x7A000000), Color(0xAD000000))
+                                    listOf(Color(0x4D000000), Color(0x33000000), Color(0x52000000))
                                 )
                             }
                         } else {
                             Brush.verticalGradient(
-                                listOf(Color(0x4DFFFFFF), Color(0x26FFFFFF), Color(0x52FFFFFF))
+                                listOf(Color(0x18FFFFFF), Color(0x08FFFFFF), Color(0x1CFFFFFF))
                             )
                         }
                     )
@@ -460,91 +487,115 @@ fun ConversationScreen(
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .imePadding()
         ) {
-            // Frosted Top App Bar
-            GlassCard(
-            strong = true,
-            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-            padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("conversation_back_button")
+            // Frosted Top App Bar (or multi-select bar when messages are selected)
+            if (isSelectionMode) {
+                FrostedMultiSelectBar(
+                    selectedCount = selectedMessageKeys.size,
+                    totalCount = visibleMessages.size,
+                    onSelectAllToggle = {
+                        selectedMessageKeys = if (selectedMessageKeys.size >= visibleMessages.size) {
+                            emptySet()
+                        } else {
+                            visibleMessages.map { it.dedupKey }.toSet()
+                        }
+                    },
+                    onDeleteSelected = {
+                        pendingBulkDeleteKeys = selectedMessageKeys.toList()
+                    },
+                    onCancel = { selectedMessageKeys = emptySet() },
+                    shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                    testTag = "conversation_multi_select_bar"
+                )
+            } else {
+                GlassCard(
+                    strong = true,
+                    shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                    padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showDetailsSheet = true }
-                        .padding(horizontal = 4.dp, vertical = 4.dp)
-                        .testTag("conversation_profile_header")
-                ) {
-                    ContactAvatar(
-                        displayName = displayName,
-                        photoUri = conversation?.photoUri,
-                        size = 40.dp
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (displayName != address) address else "Unknown sender • SMS",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = glass.mutedInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("conversation_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { showProfileMenu = true }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                .testTag("conversation_profile_header")
+                        ) {
+                            ContactAvatar(
+                                displayName = displayName,
+                                photoUri = conversation?.photoUri,
+                                size = 40.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val isUnknownHeader = displayName == address
+                                val origin = remember(address, isUnknownHeader) {
+                                    if (isUnknownHeader) PhoneOriginLookup.lookup(address, false) else null
+                                }
+                                Text(
+                                    text = if (!isUnknownHeader) address else origin?.summaryLine ?: "Unknown sender • SMS",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = glass.mutedInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { searchVisible = !searchVisible },
+                            modifier = Modifier.testTag("conversation_search_toggle")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = "Search conversation",
+                                tint = glass.mutedInk
+                            )
+                        }
+                        IconButton(
+                            onClick = { showChatWallpaperPicker = true },
+                            modifier = Modifier.testTag("conversation_wallpaper_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Wallpaper,
+                                contentDescription = "Change chat wallpaper",
+                                tint = if (customChatWallpaper != null) MaterialTheme.colorScheme.primary else glass.mutedInk
+                            )
+                        }
+                        IconButton(
+                            onClick = { showProfileMenu = true },
+                            modifier = Modifier.testTag("conversation_menu_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Profile and chat options",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
-                IconButton(
-                    onClick = { searchVisible = !searchVisible },
-                    modifier = Modifier.testTag("conversation_search_toggle")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search conversation",
-                        tint = glass.mutedInk
-                    )
-                }
-                IconButton(
-                    onClick = { showChatWallpaperPicker = true },
-                    modifier = Modifier.testTag("conversation_wallpaper_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Wallpaper,
-                        contentDescription = "Change chat wallpaper",
-                        tint = if (customChatWallpaper != null) MaterialTheme.colorScheme.primary else glass.mutedInk
-                    )
-                }
-                IconButton(
-                    onClick = { showDetailsSheet = true },
-                    modifier = Modifier.testTag("conversation_details_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = "Contact details",
-                        tint = glass.mutedInk
-                    )
-                }
             }
-        }
 
         AnimatedVisibility(visible = searchVisible) {
             GlassSearchBar(
@@ -600,10 +651,16 @@ fun ConversationScreen(
                         DateSeparatorPill(FormatUtils.formatDateSeparator(msg.timestamp))
                     }
                     val isAudioPlaying = playingMessageKey == msg.dedupKey
+                    val isSelected = selectedMessageKeys.contains(msg.dedupKey)
                     MessageBubble(
                         msg = msg,
                         isAudioPlaying = isAudioPlaying,
                         audioProgress = if (isAudioPlaying) playbackProgress else 0f,
+                        isSelectionMode = isSelectionMode,
+                        isSelected = isSelected,
+                        onToggleSelect = {
+                            selectedMessageKeys = if (isSelected) selectedMessageKeys - msg.dedupKey else selectedMessageKeys + msg.dedupKey
+                        },
                         onToggleAudio = { uri ->
                             if (isAudioPlaying) {
                                 audioPlayer.stop()
@@ -627,7 +684,13 @@ fun ConversationScreen(
                                 )
                             }
                         },
-                        onLongPress = { pendingDeleteMessage = msg }
+                        onLongPress = {
+                            if (isSelectionMode) {
+                                selectedMessageKeys = if (isSelected) selectedMessageKeys - msg.dedupKey else selectedMessageKeys + msg.dedupKey
+                            } else {
+                                messageActionTarget = msg
+                            }
+                        }
                     )
                 }
             }
@@ -781,13 +844,12 @@ fun ConversationScreen(
                     }
                 )
             }
-            val composerPrimaryInk = if (glass.isDark) Color(0xFFF5F5F7) else Color(0xFF0F1A2A)
+            val composerPrimaryInk = if (glass.isDark) MaterialTheme.colorScheme.onSurface else Color(0xFF0F1A2A)
             val composerMutedInk = if (glass.isDark) glass.mutedInk else Color(0xFF475971)
             val composerOrbFill = remember(glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.glassFillStrong) {
                 when {
-                    isHighDark -> Brush.verticalGradient(listOf(Color(0xFF222228), Color(0xFF141418)))
-                    glass.isDark && !glass.hasCustomWallpaper -> Brush.verticalGradient(listOf(glass.glassFillStrong, glass.glassFill))
-                    glass.isDark -> Brush.verticalGradient(listOf(Color(0x4DFFFFFF), Color(0x2BFFFFFF)))
+                    isHighDark -> Brush.verticalGradient(listOf(Color(0xFF1A1F2A), Color(0xFF10141B)))
+                    glass.isDark -> Brush.verticalGradient(listOf(Color(0xFF252C3B), Color(0xFF171C26)))
                     else -> Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xD0F0F6FF)))
                 }
             }
@@ -970,20 +1032,7 @@ fun ConversationScreen(
                             }
                         }
 
-                        // Compact Schedule button beside Send for easy discovery
-                        IconButton(
-                            onClick = openSchedule,
-                            modifier = Modifier.testTag("conversation_schedule_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = "Schedule message",
-                                tint = if (glass.isDark) Color(0xFFF8FAFC) else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // Soft white transparent glass Send orb (tap to send, long-press to schedule)
+                        // Frosted Send orb — Schedule is hidden here and opens on long-press of Send
                         Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -997,19 +1046,27 @@ fun ConversationScreen(
                                     onClickLabel = "Send SMS",
                                     onLongClickLabel = "Schedule message",
                                     onClick = {
-                                        val media = pendingMediaMeta?.uri
+                                        val meta = pendingMediaMeta
+                                        val media = meta?.uri
                                         if (media != null) {
+                                            val caption = composerText.trim().ifBlank { meta.displayName }
+                                            viewModel.saveOutgoingMmsMessage(
+                                                recipient = address,
+                                                mediaUri = media,
+                                                caption = caption,
+                                                subscriptionId = selectedSimId
+                                            )
                                             val intent = viewModel.createMmsHandoffIntent(
                                                 listOf(address),
                                                 composerText.trim(),
                                                 media
                                             )
+                                            pendingMediaMeta = null
+                                            composerText = ""
                                             runCatching {
-                                                context.startActivity(Intent.createChooser(intent, "Send attachment"))
-                                                pendingMediaMeta = null
-                                                composerText = ""
+                                                context.startActivity(Intent.createChooser(intent, "Send MMS attachment"))
                                             }.onFailure {
-                                                viewModel.emitMessage("Sharing this attachment is not supported on this device/carrier setup.")
+                                                viewModel.emitMessage("MMS saved in chat. Carrier handoff unavailable on this device.")
                                             }
                                         } else {
                                             val body = composerText.trim()
@@ -1030,8 +1087,8 @@ fun ConversationScreen(
                                     .background(
                                         if (canSend) composerOrbFill
                                         else Brush.verticalGradient(
-                                            if (isHighDark) {
-                                                listOf(Color(0xFF141418), Color(0xFF0C0C10))
+                                            if (glass.isDark) {
+                                                listOf(Color(0xFF14171F), Color(0xFF0C0E14))
                                             } else {
                                                 listOf(
                                                     Color.White.copy(alpha = 0.22f),
@@ -1043,8 +1100,8 @@ fun ConversationScreen(
                                     .border(
                                         width = 1.2.dp,
                                         color = when {
-                                            isHighDark -> if (canSend) Color(0xFF3A3A44) else Color(0xFF1E1E24)
-                                            glass.isDark -> Color.White.copy(alpha = if (canSend) 0.36f else 0.16f)
+                                            isHighDark -> if (canSend) Color(0xFF283040) else Color(0xFF181C24)
+                                            glass.isDark -> if (canSend) Color(0xFF3E485E) else Color(0xFF242A36)
                                             else -> Color.White.copy(alpha = if (canSend) 0.98f else 0.35f)
                                         },
                                         shape = CircleShape
@@ -1055,7 +1112,7 @@ fun ConversationScreen(
                                     imageVector = Icons.AutoMirrored.Rounded.Send,
                                     contentDescription = "Send SMS, hold to schedule",
                                     tint = if (canSend) {
-                                        if (glass.isDark) Color(0xFFE4E4E7) else MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.primary
                                     } else {
                                         composerMutedInk.copy(alpha = 0.6f)
                                     },
@@ -1064,7 +1121,7 @@ fun ConversationScreen(
                             }
                         }
                     } else {
-                        // Microphone button styled as soft white transparent glass orb
+                        // Microphone button styled as frosted glass orb
                         IconButton(
                             onClick = onMicTap,
                             modifier = Modifier.testTag("conversation_mic_button")
@@ -1077,8 +1134,8 @@ fun ConversationScreen(
                                     .border(
                                         width = 1.2.dp,
                                         color = when {
-                                            isHighDark -> Color(0xFF33333B)
-                                            glass.isDark -> Color.White.copy(alpha = 0.34f)
+                                            isHighDark -> Color(0xFF283040)
+                                            glass.isDark -> Color(0xFF3E485E)
                                             else -> Color.White.copy(alpha = 0.96f)
                                         },
                                         shape = CircleShape
@@ -1088,7 +1145,7 @@ fun ConversationScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Mic,
                                     contentDescription = "Record voice message",
-                                    tint = if (glass.isDark) Color(0xFFE4E4E7) else MaterialTheme.colorScheme.primary,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1209,56 +1266,223 @@ fun ConversationScreen(
         )
     }
 
-    pendingDeleteMessage?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteMessage = null },
-            title = { Text("Delete message?") },
-            text = {
-                Text("This message will move to Recently Deleted and stay there for 60 days before permanent deletion.")
+    if (showProfileMenu) {
+        val isUnknown = displayName == address
+        val origin = remember(address, isUnknown) {
+            PhoneOriginLookup.lookup(address, !isUnknown)
+        }
+        val activeProfile = loadedProfile ?: ContactProfile(
+            contactId = null,
+            displayName = displayName,
+            primaryPhone = address,
+            phoneNumbers = listOf("Number" to address),
+            photoUri = conversation?.photoUri,
+            isSavedContact = !isUnknown
+        )
+        FrostedGlassActionMenuDialog(
+            title = displayName,
+            subtitle = "${origin.summaryLine} • ${origin.senderKind}",
+            headerLeading = {
+                ContactAvatar(displayName = displayName, photoUri = conversation?.photoUri, size = 40.dp)
             },
-            confirmButton = {
-                TextButton(
+            items = listOf(
+                FrostedActionItem(
+                    id = "full_profile",
+                    label = "Full Profile & Details",
+                    subtitle = "Info, origin, phones & notes",
+                    icon = Icons.Rounded.Person,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { showDetailsSheet = true }
+                ),
+                FrostedActionItem(
+                    id = "edit_contact",
+                    label = if (!isUnknown) "Edit Contact" else "Save to Contacts",
+                    icon = Icons.Rounded.Edit,
+                    tint = Color(0xFF8B5CF6),
                     onClick = {
-                        viewModel.deleteMessage(msg.dedupKey)
-                        pendingDeleteMessage = null
-                    },
-                    modifier = Modifier.testTag("confirm_delete_message_button")
-                ) {
-                    Text("Delete", color = glass.danger)
-                }
+                        val editIntent = viewModel.createEditContactIntent(activeProfile)
+                        runCatching {
+                            editIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(editIntent)
+                        }.onFailure {
+                            viewModel.emitMessage("No Contacts app available to edit this contact.")
+                        }
+                    }
+                ),
+                FrostedActionItem(
+                    id = "call",
+                    label = "Call",
+                    subtitle = address,
+                    icon = Icons.Rounded.Call,
+                    tint = glass.success,
+                    onClick = {
+                        viewModel.createDialIntent(address)?.let { intent ->
+                            runCatching {
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(intent)
+                            }.onFailure {
+                                viewModel.emitMessage("No phone dialer available.")
+                            }
+                        }
+                    }
+                ),
+                FrostedActionItem(
+                    id = "copy",
+                    label = "Copy Number",
+                    icon = Icons.Rounded.ContentCopy,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        val cm = ContextCompat.getSystemService(context, ClipboardManager::class.java)
+                        cm?.setPrimaryClip(ClipData.newPlainText("Phone number", address))
+                        viewModel.emitMessage("Copied $address")
+                    }
+                ),
+                FrostedActionItem(
+                    id = "share",
+                    label = "Share Contact",
+                    icon = Icons.Rounded.Share,
+                    tint = Color(0xFF06B6D4),
+                    onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "$displayName\n$address")
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(shareIntent, "Share contact"))
+                        }.onFailure {
+                            viewModel.emitMessage("Unable to share contact.")
+                        }
+                    }
+                ),
+                FrostedActionItem(
+                    id = "wallpaper",
+                    label = "Custom Chat Wallpaper",
+                    subtitle = customChatWallpaper?.title ?: "App default",
+                    icon = Icons.Rounded.Wallpaper,
+                    tint = Color(0xFF0EA5E9),
+                    onClick = { showChatWallpaperPicker = true }
+                ),
+                FrostedActionItem(
+                    id = "pin",
+                    label = if (conversation?.isPinned == true) "Unpin Conversation" else "Pin Conversation",
+                    icon = Icons.Rounded.PushPin,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    onClick = { viewModel.togglePin(threadKey) }
+                ),
+                FrostedActionItem(
+                    id = "select_messages",
+                    label = "Select Messages",
+                    subtitle = "Choose multiple messages to delete",
+                    icon = Icons.Rounded.CheckBox,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        if (visibleMessages.isNotEmpty()) {
+                            selectedMessageKeys = setOf(visibleMessages.last().dedupKey)
+                        } else {
+                            viewModel.emitMessage("No messages to select yet.")
+                        }
+                    }
+                ),
+                FrostedActionItem(
+                    id = "spam",
+                    label = if (conversation?.isSpam == true) "Mark as Not Spam" else "Mark as Spam",
+                    icon = Icons.Rounded.WarningAmber,
+                    tint = glass.warning,
+                    onClick = { viewModel.setSpam(threadKey, conversation?.isSpam != true) }
+                ),
+                FrostedActionItem(
+                    id = "block",
+                    label = if (conversation?.isBlocked == true) "Unblock Number" else "Block Number",
+                    icon = Icons.Rounded.Block,
+                    tint = glass.danger,
+                    isDestructive = true,
+                    onClick = {
+                        if (conversation?.isBlocked == true) viewModel.unblockNumber(threadKey)
+                        else viewModel.blockNumber(address, displayName.takeIf { it != address })
+                    }
+                ),
+                FrostedActionItem(
+                    id = "delete_conv",
+                    label = "Delete Conversation",
+                    icon = Icons.Rounded.DeleteOutline,
+                    tint = glass.danger,
+                    isDestructive = true,
+                    onClick = { showDeleteConversationConfirm = true }
+                )
+            ),
+            onDismiss = { showProfileMenu = false },
+            testTag = "conversation_profile_menu"
+        )
+    }
+
+    messageActionTarget?.let { msg ->
+        FrostedGlassActionMenuDialog(
+            title = if (msg.isIncoming) displayName else "You",
+            subtitle = msg.body,
+            items = listOf(
+                FrostedActionItem(
+                    id = "copy_msg",
+                    label = "Copy Text",
+                    icon = Icons.Rounded.ContentCopy,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        val cm = ContextCompat.getSystemService(context, ClipboardManager::class.java)
+                        cm?.setPrimaryClip(ClipData.newPlainText("Message", msg.body))
+                        viewModel.emitMessage("Message copied.")
+                    }
+                ),
+                FrostedActionItem(
+                    id = "select_multiple",
+                    label = "Select Multiple",
+                    subtitle = "Choose multiple messages to delete",
+                    icon = Icons.Rounded.CheckBox,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { selectedMessageKeys = setOf(msg.dedupKey) }
+                ),
+                FrostedActionItem(
+                    id = "delete_msg",
+                    label = "Delete",
+                    subtitle = "Move to Recently Deleted (60 days)",
+                    icon = Icons.Rounded.DeleteOutline,
+                    tint = glass.danger,
+                    isDestructive = true,
+                    onClick = { pendingBulkDeleteKeys = listOf(msg.dedupKey) }
+                )
+            ),
+            onDismiss = { messageActionTarget = null },
+            testTag = "conversation_message_action_menu"
+        )
+    }
+
+    pendingBulkDeleteKeys?.let { keys ->
+        FrostedConfirmDialog(
+            title = if (keys.size == 1) "Delete message?" else "Delete ${keys.size} messages?",
+            message = "Selected messages will move to Recently Deleted and stay there for 60 days before permanent deletion.",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                viewModel.deleteMessages(keys)
+                pendingBulkDeleteKeys = null
+                selectedMessageKeys = emptySet()
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteMessage = null }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { pendingBulkDeleteKeys = null },
+            testTag = "confirm_delete_message_dialog"
         )
     }
 
     if (showDeleteConversationConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConversationConfirm = false },
-            title = { Text("Delete conversation?") },
-            text = {
-                Text("All messages in this chat will move to Recently Deleted and stay there for 60 days before permanent deletion.")
+        FrostedConfirmDialog(
+            title = "Delete conversation?",
+            message = "All messages in this chat will move to Recently Deleted and stay there for 60 days before permanent deletion.",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                showDeleteConversationConfirm = false
+                viewModel.deleteConversation(threadKey)
+                onBack()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConversationConfirm = false
-                        viewModel.deleteConversation(threadKey)
-                        onBack()
-                    },
-                    modifier = Modifier.testTag("confirm_delete_conversation_button")
-                ) {
-                    Text("Delete", color = glass.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConversationConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showDeleteConversationConfirm = false },
+            testTag = "confirm_delete_conversation_dialog"
         )
     }
 
@@ -1375,6 +1599,9 @@ private fun MessageBubble(
     msg: SmsMessage,
     isAudioPlaying: Boolean,
     audioProgress: Float,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    onToggleSelect: () -> Unit,
     onToggleAudio: (String) -> Unit,
     onLongPress: () -> Unit
 ) {
@@ -1399,22 +1626,16 @@ private fun MessageBubble(
     val bubbleBrush = remember(isOutgoing, glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.outgoingBubble, glass.incomingBubble) {
         when {
             isOutgoing && isHighDark -> Brush.verticalGradient(
-                listOf(Color(0xFF1D1D24), Color(0xFF131318))
+                listOf(Color(0xFF1A2230), Color(0xFF121822))
             )
             !isOutgoing && isHighDark -> Brush.verticalGradient(
-                listOf(Color(0xFF0F0F14), Color(0xFF09090D))
-            )
-            isOutgoing && !glass.hasCustomWallpaper && glass.isDark -> Brush.verticalGradient(
-                listOf(glass.outgoingBubble, glass.outgoingBubble.copy(alpha = 0.90f))
-            )
-            !isOutgoing && !glass.hasCustomWallpaper && glass.isDark -> Brush.verticalGradient(
-                listOf(glass.incomingBubble, glass.incomingBubble.copy(alpha = 0.90f))
+                listOf(Color(0xFF0F1218), Color(0xFF090B0F))
             )
             isOutgoing && glass.isDark -> Brush.verticalGradient(
-                listOf(Color(0xC227272E), Color(0xD414141A))
+                listOf(Color(0xD91E2B42), Color(0xE0141D2E))
             )
             !isOutgoing && glass.isDark -> Brush.verticalGradient(
-                listOf(Color(0xA60E0E12), Color(0xBA06060A))
+                listOf(Color(0xCC141821), Color(0xD60D1017))
             )
             isOutgoing -> Brush.verticalGradient(
                 listOf(Color(0xE02575F2), Color(0xC21D6CE5))
@@ -1425,14 +1646,15 @@ private fun MessageBubble(
         }
     }
 
-    val bubbleBorderBrush = remember(isOutgoing, glass.isDark, glass.darkLevel, glass.hasCustomWallpaper, glass.borderTop, glass.borderBottom) {
+    val bubbleBorderBrush = remember(isOutgoing, isSelected, glass.isDark, glass.darkLevel, glass.borderTop, glass.borderBottom) {
         Brush.linearGradient(
             when {
-                isHighDark && isOutgoing -> listOf(Color(0xFF34343C), Color(0xFF202026))
-                isHighDark -> listOf(Color(0xFF24242A), Color(0xFF151519))
-                isOutgoing && glass.isDark -> listOf(glass.borderTop, glass.borderBottom)
+                isSelected -> listOf(Color(0xFF60A5FA), Color(0xFF3B82F6))
+                isHighDark && isOutgoing -> listOf(Color(0xFF283447), Color(0xFF1B2330))
+                isHighDark -> listOf(Color(0xFF1E2430), Color(0xFF14171F))
+                isOutgoing && glass.isDark -> listOf(Color(0xFF374C6D), Color(0xFF25344B))
                 isOutgoing -> listOf(Color(0x88FFFFFF), Color(0x3D93C5FD))
-                glass.isDark -> listOf(glass.borderTop, glass.borderBottom)
+                glass.isDark -> listOf(Color(0xFF2E3545), Color(0xFF1E232E))
                 else -> listOf(Color.White, glass.borderBottom)
             }
         )
@@ -1440,18 +1662,48 @@ private fun MessageBubble(
 
     val topSheenBrush = remember(isOutgoing, isHighDark, glass.isDark) {
         val sheenColor = when {
-            isHighDark -> Color.Transparent
-            isOutgoing -> Color.White.copy(alpha = if (glass.isDark) 0.10f else 0.24f)
-            glass.isDark -> Color.White.copy(alpha = 0.08f)
+            isHighDark || glass.isDark -> Color.Transparent
+            isOutgoing -> Color.White.copy(alpha = 0.24f)
             else -> Color.White.copy(alpha = 0.58f)
         }
         Brush.verticalGradient(listOf(sheenColor, Color.Transparent))
     }
 
+    val outgoingInk = if (glass.isDark) MaterialTheme.colorScheme.onSurface else Color.White
+    val outgoingMutedInk = if (glass.isDark) glass.mutedInk else Color.White.copy(alpha = 0.85f)
+
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { if (isSelectionMode) it.clickable { onToggleSelect() } else it },
+        horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (isSelectionMode && !isOutgoing) {
+            Box(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .border(
+                        1.5.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else glass.mutedInk,
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Selected",
+                        tint = if (glass.isDark) Color(0xFF0A0D12) else Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+
         Column(
             horizontalAlignment = if (isOutgoing) Alignment.End else Alignment.Start,
             modifier = Modifier.widthIn(max = 290.dp)
@@ -1461,16 +1713,16 @@ private fun MessageBubble(
                     .clip(bubbleShape)
                     .background(bubbleBrush)
                     .border(
-                        width = if (isOutgoing) 0.95.dp else 1.05.dp,
+                        width = if (isSelected) 1.6.dp else 1.0.dp,
                         brush = bubbleBorderBrush,
                         shape = bubbleShape
                     )
                     .combinedClickable(
-                        onClick = {},
+                        onClick = { if (isSelectionMode) onToggleSelect() },
                         onLongClick = onLongPress
                     )
             ) {
-                if (!isHighDark) {
+                if (!isHighDark && !glass.isDark) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
@@ -1478,86 +1730,92 @@ private fun MessageBubble(
                     )
                 }
                 Box(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)) {
-                if (isAudioMessage) {
-                    val audioUri = msg.mediaUri
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.widthIn(min = 190.dp, max = 250.dp)
-                    ) {
-                        IconButton(
-                            onClick = { onToggleAudio(audioUri) },
-                            modifier = Modifier.testTag("audio_play_toggle")
+                    if (isAudioMessage) {
+                        val audioUri = msg.mediaUri
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.widthIn(min = 190.dp, max = 250.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isOutgoing) Color.White.copy(alpha = 0.22f)
-                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                    ),
-                                contentAlignment = Alignment.Center
+                            IconButton(
+                                onClick = { onToggleAudio(audioUri) },
+                                modifier = Modifier.testTag("audio_play_toggle")
                             ) {
-                                Icon(
-                                    imageVector = if (isAudioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = if (isAudioPlaying) "Pause voice message" else "Play voice message",
-                                    tint = if (isOutgoing) Color.White else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isOutgoing && !glass.isDark) Color.White.copy(alpha = 0.22f)
+                                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (isAudioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (isAudioPlaying) "Pause voice message" else "Play voice message",
+                                        tint = if (isOutgoing && !glass.isDark) Color.White else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = null,
+                                        tint = if (isOutgoing) outgoingMutedInk else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = msg.body,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isOutgoing) outgoingInk else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                LinearProgressIndicator(
+                                    progress = { audioProgress },
+                                    color = if (isOutgoing && !glass.isDark) Color.White else MaterialTheme.colorScheme.primary,
+                                    trackColor = if (isOutgoing && !glass.isDark) Color.White.copy(alpha = 0.30f) else glass.borderBottom,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
                                 )
                             }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.GraphicEq,
-                                    contentDescription = null,
-                                    tint = if (isOutgoing) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = msg.body,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (isOutgoing) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                    } else {
+                        Column {
+                            if (!msg.mediaUri.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = msg.mediaUri,
+                                    contentDescription = "MMS media",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(180.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .padding(bottom = 6.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { audioProgress },
-                                color = if (isOutgoing) Color.White else MaterialTheme.colorScheme.primary,
-                                trackColor = if (isOutgoing) Color.White.copy(alpha = 0.30f) else glass.borderBottom,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                            LinkifiedMessageText(
+                                text = msg.body,
+                                textColor = if (isOutgoing) outgoingInk else MaterialTheme.colorScheme.onSurface,
+                                linkColor = if (isOutgoing && !glass.isDark) Color(0xFFE0F2FE) else Color(0xFF38BDF8),
+                                isSelectionMode = isSelectionMode,
+                                onToggleSelect = onToggleSelect,
+                                onLongPress = onLongPress,
+                                onOpenLinkError = {
+                                    // Handled gracefully inside helper
+                                }
                             )
                         }
                     }
-                } else {
-                    Column {
-                        if (!msg.mediaUri.isNullOrBlank()) {
-                            AsyncImage(
-                                model = msg.mediaUri,
-                                contentDescription = "MMS media",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(160.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .padding(bottom = 6.dp)
-                            )
-                        }
-                        Text(
-                            text = msg.body,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (isOutgoing) Color.White else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
                 }
             }
             Row(
@@ -1587,5 +1845,132 @@ private fun MessageBubble(
                 }
             }
         }
+
+        if (isSelectionMode && isOutgoing) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .border(
+                        1.5.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else glass.mutedInk,
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "Selected",
+                        tint = if (glass.isDark) Color(0xFF0A0D12) else Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
     }
 }
+
+private val CHAT_LINK_REGEX = Regex(
+    """(?:https?://|www\.)[^\s<>"{}|\\^`\[\]]+""",
+    RegexOption.IGNORE_CASE
+)
+
+@Composable
+private fun LinkifiedMessageText(
+    text: String,
+    textColor: Color,
+    linkColor: Color,
+    isSelectionMode: Boolean,
+    onToggleSelect: () -> Unit,
+    onLongPress: () -> Unit,
+    onOpenLinkError: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val annotated = remember(text, linkColor) {
+        buildAnnotatedString {
+            append(text)
+            CHAT_LINK_REGEX.findAll(text).forEach { match ->
+                val raw = match.value.trimEnd('.', ',', ';', ')', ']', '!', '?')
+                if (raw.isNotEmpty()) {
+                    val start = match.range.first
+                    val end = start + raw.length
+                    val normalizedUrl = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
+                        raw
+                    } else {
+                        "https://$raw"
+                    }
+                    addStyle(
+                        style = SpanStyle(
+                            color = linkColor,
+                            textDecoration = TextDecoration.Underline,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        start = start,
+                        end = end
+                    )
+                    addStringAnnotation(
+                        tag = "URL",
+                        annotation = normalizedUrl,
+                        start = start,
+                        end = end
+                    )
+                }
+            }
+        }
+    }
+
+    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val hasLinks = remember(annotated) {
+        annotated.getStringAnnotations(tag = "URL", start = 0, end = annotated.length).isNotEmpty()
+    }
+
+    if (!hasLinks) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = textColor
+        )
+    } else {
+        Text(
+            text = annotated,
+            style = MaterialTheme.typography.bodyLarge,
+            color = textColor,
+            onTextLayout = { layoutResult = it },
+            modifier = Modifier.pointerInput(annotated, isSelectionMode) {
+                detectTapGestures(
+                    onLongPress = { onLongPress() },
+                    onTap = { pos ->
+                        if (isSelectionMode) {
+                            onToggleSelect()
+                            return@detectTapGestures
+                        }
+                        val layout = layoutResult ?: return@detectTapGestures
+                        val offset = layout.getOffsetForPosition(pos)
+                        val hit = annotated.getStringAnnotations(tag = "URL", start = offset, end = offset).firstOrNull()
+                        if (hit != null) {
+                            val parsed = Uri.parse(hit.item)
+                            val scheme = parsed.scheme?.lowercase()
+                            if (scheme == "http" || scheme == "https") {
+                                val browserIntent = Intent(Intent.ACTION_VIEW, parsed).apply {
+                                    addCategory(Intent.CATEGORY_BROWSABLE)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                try {
+                                    context.startActivity(browserIntent)
+                                } catch (_: ActivityNotFoundException) {
+                                    onOpenLinkError()
+                                } catch (_: SecurityException) {
+                                    onOpenLinkError()
+                                }
+                            }
+                        }
+                    }
+                )
+            }
+        )
+    }
+}
+

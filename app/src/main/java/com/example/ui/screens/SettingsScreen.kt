@@ -89,11 +89,40 @@ import com.example.data.model.AppWallpaper
 import com.example.data.model.DarkModeLevel
 import com.example.data.model.ThemeMode
 import com.example.data.model.WallpaperCategory
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.SolidColor
+import com.example.core.LookupSource
+import com.example.core.NetworkStatus
+import com.example.core.PhoneIntelligenceResult
+import com.example.core.PhoneNumberUtils
+import com.example.core.PhoneOriginLookup
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LumiBrandMark
+import com.example.ui.components.Settings3DAboutIcon
+import com.example.ui.components.Settings3DAppearanceIcon
+import com.example.ui.components.Settings3DDefaultSmsIcon
+import com.example.ui.components.Settings3DMessagingIcon
+import com.example.ui.components.Settings3DNotificationsIcon
+import com.example.ui.components.Settings3DOriginLookupIcon
+import com.example.ui.components.Settings3DPrivacyIcon
+import com.example.ui.components.Settings3DStorageIcon
+import com.example.ui.components.Settings3DThemesIcon
+import com.example.ui.components.frostedPanelBorderBrush
+import com.example.ui.components.frostedPanelFillBrush
 import com.example.ui.components.wallpaperGalleryItems
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class SettingsCategory(val title: String) {
     MESSAGING("Messaging & SIM"),
@@ -190,9 +219,9 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                SettingsIconBadge(
-                                    icon = Icons.Rounded.Shield,
-                                    tint = if (permissions.isDefaultSmsApp) glass.success else glass.warning
+                                Settings3DDefaultSmsIcon(
+                                    isDefault = permissions.isDefaultSmsApp,
+                                    isDark = glass.isDark
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -243,7 +272,8 @@ fun SettingsScreen(
                                     title = SettingsCategory.MESSAGING.title,
                                     subtitle = "$simLabel • ${scheduled.size} scheduled",
                                     onClick = { activeCategoryName = SettingsCategory.MESSAGING.name },
-                                    testTag = "settings_category_messaging"
+                                    testTag = "settings_category_messaging",
+                                    leadingBadge = { Settings3DMessagingIcon(isDark = glass.isDark) }
                                 )
                                 GlassDivider()
 
@@ -260,7 +290,8 @@ fun SettingsScreen(
                                     title = SettingsCategory.THEMES.title,
                                     subtitle = "$themeLabel • ${activeWallpaper.title} (${AppWallpaper.entries.size} themes)",
                                     onClick = { activeCategoryName = SettingsCategory.THEMES.name },
-                                    testTag = "settings_category_themes"
+                                    testTag = "settings_category_themes",
+                                    leadingBadge = { Settings3DThemesIcon(isDark = glass.isDark) }
                                 )
                                 GlassDivider()
 
@@ -271,7 +302,8 @@ fun SettingsScreen(
                                     title = SettingsCategory.APPEARANCE.title,
                                     subtitle = "${displayStatus.currentTargetHz.toInt()} Hz target • Header icon",
                                     onClick = { activeCategoryName = SettingsCategory.APPEARANCE.name },
-                                    testTag = "settings_category_appearance"
+                                    testTag = "settings_category_appearance",
+                                    leadingBadge = { Settings3DAppearanceIcon(isDark = glass.isDark) }
                                 )
                                 GlassDivider()
 
@@ -288,7 +320,8 @@ fun SettingsScreen(
                                     title = SettingsCategory.NOTIFICATIONS.title,
                                     subtitle = notifSummary,
                                     onClick = { activeCategoryName = SettingsCategory.NOTIFICATIONS.name },
-                                    testTag = "settings_category_notifications"
+                                    testTag = "settings_category_notifications",
+                                    leadingBadge = { Settings3DNotificationsIcon(isDark = glass.isDark) }
                                 )
                                 GlassDivider()
 
@@ -299,7 +332,8 @@ fun SettingsScreen(
                                     title = SettingsCategory.PRIVACY.title,
                                     subtitle = "$spamCount spam • ${blocked.size} blocked",
                                     onClick = { activeCategoryName = SettingsCategory.PRIVACY.name },
-                                    testTag = "settings_category_privacy"
+                                    testTag = "settings_category_privacy",
+                                    leadingBadge = { Settings3DPrivacyIcon(isDark = glass.isDark) }
                                 )
                                 GlassDivider()
 
@@ -310,7 +344,8 @@ fun SettingsScreen(
                                     title = SettingsCategory.STORAGE.title,
                                     subtitle = "${recentlyDeleted.size} deleted • Backup & manual sync",
                                     onClick = { activeCategoryName = SettingsCategory.STORAGE.name },
-                                    testTag = "settings_category_storage"
+                                    testTag = "settings_category_storage",
+                                    leadingBadge = { Settings3DStorageIcon(isDark = glass.isDark) }
                                 )
                             }
                         }
@@ -326,11 +361,13 @@ fun SettingsScreen(
                         ) {
                             SettingsNavRow(
                                 icon = Icons.Rounded.Info,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = Color(0xFF6366F1),
+                                secondaryTint = Color(0xFF38BDF8),
                                 title = stringResource(R.string.about_app),
                                 subtitle = "Version 1.0.0 • Zero ads • Zero analytics",
                                 onClick = onOpenAbout,
-                                testTag = "settings_about_row"
+                                testTag = "settings_about_row",
+                                leadingBadge = { Settings3DAboutIcon(isDark = glass.isDark) }
                             )
                         }
                     }
@@ -427,15 +464,15 @@ fun SettingsScreen(
                                                             containerColor = glass.glassFillSubtle,
                                                             labelColor = MaterialTheme.colorScheme.onSurface,
                                                             iconColor = glass.mutedInk,
-                                                            selectedContainerColor = if (glass.isDark) Color(0x47FFFFFF) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                                            selectedLabelColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary,
-                                                            selectedLeadingIconColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
+                                                            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.24f else 0.16f),
+                                                            selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                                            selectedLeadingIconColor = MaterialTheme.colorScheme.primary
                                                         ),
                                                         border = FilterChipDefaults.filterChipBorder(
                                                             enabled = true,
                                                             selected = selected,
                                                             borderColor = glass.borderTop.copy(alpha = 0.65f),
-                                                            selectedBorderColor = if (glass.isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                                            selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
                                                         ),
                                                         modifier = Modifier.fillMaxWidth()
                                                     )
@@ -494,7 +531,7 @@ fun SettingsScreen(
                                                             color = MaterialTheme.colorScheme.onSurface
                                                         )
                                                         Text(
-                                                            if (glass.isDark) {
+                                                            if (settings.themeMode == ThemeMode.DARK) {
                                                                 "${settings.darkModeLevel.label} dark mode active"
                                                             } else {
                                                                 "Follow Android display theme"
@@ -573,93 +610,89 @@ fun SettingsScreen(
                                                 }
                                             }
 
-                                            GlassDivider()
+                                            if (settings.themeMode == ThemeMode.DARK) {
+                                                GlassDivider()
 
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Text(
-                                                    text = "DARK MODE LEVEL",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = glass.mutedInk
-                                                )
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                Column(
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.testTag("dark_mode_level_section")
                                                 ) {
-                                                    DarkModeLevel.entries.forEach { level ->
-                                                        val selected = settings.darkModeLevel == level
-                                                        val swatchColor = when (level) {
-                                                            DarkModeLevel.LOW -> Color(0xFF181B22)
-                                                            DarkModeLevel.MEDIUM -> Color(0xFF0E1014)
-                                                            DarkModeLevel.HIGH -> Color(0xFF020203)
-                                                        }
-                                                        val bgColor = when {
-                                                            selected && glass.isDark -> glass.glassFillStrong
-                                                            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                                            else -> glass.glassFillSubtle
-                                                        }
-                                                        val borderColor = when {
-                                                            selected && glass.isDark -> glass.borderTop
-                                                            selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                                            else -> glass.borderTop.copy(alpha = 0.55f)
-                                                        }
-                                                        val labelColor = when {
-                                                            selected && glass.isDark -> MaterialTheme.colorScheme.onSurface
-                                                            selected -> MaterialTheme.colorScheme.primary
-                                                            else -> MaterialTheme.colorScheme.onSurface
-                                                        }
-                                                        Surface(
-                                                            onClick = {
-                                                                viewModel.setDarkModeLevel(level)
-                                                                if (settings.themeMode == ThemeMode.LIGHT) {
-                                                                    viewModel.setThemeMode(ThemeMode.DARK)
-                                                                }
-                                                            },
-                                                            shape = RoundedCornerShape(16.dp),
-                                                            color = bgColor,
-                                                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .heightIn(min = 48.dp)
-                                                                .testTag("dark_level_${level.name.lowercase()}")
-                                                        ) {
-                                                            Column(
-                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-                                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                    Text(
+                                                        text = "DARK MODE LEVEL",
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontWeight = FontWeight.Bold
+                                                        ),
+                                                        color = glass.mutedInk
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        DarkModeLevel.entries.forEach { level ->
+                                                            val selected = settings.darkModeLevel == level
+                                                            val swatchColor = when (level) {
+                                                                DarkModeLevel.LOW -> Color(0xFF181B22)
+                                                                DarkModeLevel.MEDIUM -> Color(0xFF0E1014)
+                                                                DarkModeLevel.HIGH -> Color(0xFF020203)
+                                                            }
+                                                            val bgColor = when {
+                                                                selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                                                else -> glass.glassFillSubtle
+                                                            }
+                                                            val borderColor = when {
+                                                                selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                                                                else -> glass.borderTop.copy(alpha = 0.65f)
+                                                            }
+                                                            val labelColor = if (selected) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurface
+                                                            }
+                                                            Surface(
+                                                                onClick = { viewModel.setDarkModeLevel(level) },
+                                                                shape = RoundedCornerShape(16.dp),
+                                                                color = bgColor,
+                                                                border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+                                                                modifier = Modifier
+                                                                    .weight(1f)
+                                                                    .heightIn(min = 48.dp)
+                                                                    .testTag("dark_level_${level.name.lowercase()}")
                                                             ) {
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .size(18.dp)
-                                                                        .clip(CircleShape)
-                                                                        .background(swatchColor)
-                                                                        .border(
-                                                                            width = 1.dp,
-                                                                            color = if (selected) {
-                                                                                MaterialTheme.colorScheme.primary
-                                                                            } else {
-                                                                                Color.White.copy(alpha = 0.35f)
-                                                                            },
-                                                                            shape = CircleShape
-                                                                        )
-                                                                )
-                                                                Text(
-                                                                    text = "Level ${level.levelNumber}",
-                                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                                        fontWeight = FontWeight.Bold
-                                                                    ),
-                                                                    color = labelColor,
-                                                                    maxLines = 1
-                                                                )
-                                                                Text(
-                                                                    text = level.shortLabel,
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = if (selected) labelColor else glass.mutedInk,
-                                                                    maxLines = 1
-                                                                )
+                                                                Column(
+                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                                ) {
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .size(18.dp)
+                                                                            .clip(CircleShape)
+                                                                            .background(swatchColor)
+                                                                            .border(
+                                                                                width = 1.dp,
+                                                                                color = if (selected) {
+                                                                                    MaterialTheme.colorScheme.primary
+                                                                                } else {
+                                                                                    Color(0xFF3E485E)
+                                                                                },
+                                                                                shape = CircleShape
+                                                                            )
+                                                                    )
+                                                                    Text(
+                                                                        text = "Level ${level.levelNumber}",
+                                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                                            fontWeight = FontWeight.Bold
+                                                                        ),
+                                                                        color = labelColor,
+                                                                        maxLines = 1
+                                                                    )
+                                                                    Text(
+                                                                        text = level.shortLabel,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = if (selected) labelColor else glass.mutedInk,
+                                                                        maxLines = 1
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -824,20 +857,47 @@ fun SettingsScreen(
                             SettingsCategory.PRIVACY -> {
                                 item(key = "cat_safety") {
                                     SectionLabel("SPAM & BLOCKING")
-                                    GlassCard(
-                                        shape = RoundedCornerShape(24.dp),
-                                        padding = PaddingValues(0.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                    val panelFill = frostedPanelFillBrush()
+                                    val panelBorder = frostedPanelBorderBrush()
+                                    val shape = RoundedCornerShape(24.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(shape)
+                                            .background(panelFill)
+                                            .border(1.1.dp, panelBorder, shape)
                                     ) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .matchParentSize()
+                                                    .background(if (glass.isDark) Color(0x161E293B) else Color(0x22E0EEFF))
+                                                    .blur(20.dp)
+                                            )
+                                        }
                                         Column {
                                             SettingsToggleRow(
                                                 icon = Icons.Rounded.Shield,
                                                 tint = glass.danger,
                                                 title = "Spam Protector",
-                                                subtitle = "Transparent local rules detect phishing & prize lures",
+                                                subtitle = "Enhanced offline rules catch phishing, .apk, remote-access & 140-series spam",
                                                 checked = settings.spamProtectorEnabled,
                                                 onCheckedChange = viewModel::setSpamProtectorEnabled,
                                                 testTag = "settings_spam_toggle"
+                                            )
+                                            GlassDivider()
+                                            SettingsToggleRow(
+                                                icon = if (settings.showSpamMessages) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                                tint = glass.warning,
+                                                title = "Show spam SMS & messages",
+                                                subtitle = if (settings.showSpamMessages) {
+                                                    "Spam banner & filtered messages are visible in Inbox"
+                                                } else {
+                                                    "All detected spam SMS & alerts are hidden from Inbox"
+                                                },
+                                                checked = settings.showSpamMessages,
+                                                onCheckedChange = viewModel::setShowSpamMessages,
+                                                testTag = "settings_show_spam_toggle"
                                             )
                                             GlassDivider()
                                             SettingsNavRow(
@@ -861,12 +921,330 @@ fun SettingsScreen(
                                     }
                                 }
 
+                                item(key = "cat_origin_lookup") {
+                                    var lookupInput by rememberSaveable { mutableStateOf("") }
+                                    val contactsList by viewModel.contacts.collectAsStateWithLifecycle()
+                                    val scope = rememberCoroutineScope()
+                                    var networkStatus by remember { mutableStateOf(viewModel.getNetworkStatus()) }
+                                    var isCheckingOnline by remember { mutableStateOf(false) }
+                                    var intelResult by remember { mutableStateOf<PhoneIntelligenceResult?>(null) }
+
+                                    val savedMatch = remember(lookupInput, contactsList) {
+                                        if (lookupInput.isBlank()) null
+                                        else {
+                                            val normalized = PhoneNumberUtils.normalizeKey(lookupInput)
+                                            contactsList.firstOrNull { c -> c.normalizedKey == normalized }
+                                        }
+                                    }
+
+                                    // Instant offline lookup + debounced online reputation check
+                                    LaunchedEffect(lookupInput, savedMatch?.displayName) {
+                                        networkStatus = viewModel.getNetworkStatus()
+                                        if (lookupInput.isBlank()) {
+                                            intelResult = null
+                                            isCheckingOnline = false
+                                            return@LaunchedEffect
+                                        }
+                                        val offlineOrigin = PhoneOriginLookup.lookup(lookupInput, savedMatch != null)
+                                        val offlineSource = if (networkStatus == NetworkStatus.LIMITED) {
+                                            LookupSource.LIMITED_FALLBACK
+                                        } else {
+                                            LookupSource.OFFLINE_RULES
+                                        }
+                                        intelResult = PhoneIntelligenceResult(
+                                            query = lookupInput.trim(),
+                                            origin = offlineOrigin,
+                                            savedContactName = savedMatch?.displayName,
+                                            isSpam = false,
+                                            spamScore = 0,
+                                            spamReasons = emptyList(),
+                                            source = offlineSource,
+                                            networkStatus = networkStatus,
+                                            checkedAtMillis = System.currentTimeMillis()
+                                        )
+                                        delay(480L)
+                                        isCheckingOnline = true
+                                        val full = viewModel.lookupPhoneIntelligence(
+                                            rawAddress = lookupInput,
+                                            savedContactName = savedMatch?.displayName,
+                                            forceRefresh = false
+                                        )
+                                        networkStatus = full.networkStatus
+                                        intelResult = full
+                                        isCheckingOnline = false
+                                    }
+
+                                    val statusColor = when (networkStatus) {
+                                        NetworkStatus.ONLINE -> glass.success
+                                        NetworkStatus.LIMITED -> glass.warning
+                                        NetworkStatus.OFFLINE -> glass.mutedInk
+                                    }
+
+                                    SectionLabel("UNKNOWN NUMBER & SPAM DETECTION")
+                                    val panelFill = frostedPanelFillBrush()
+                                    val panelBorder = frostedPanelBorderBrush()
+                                    val shape = RoundedCornerShape(24.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(shape)
+                                            .background(panelFill)
+                                            .border(1.1.dp, panelBorder, shape)
+                                            .padding(16.dp)
+                                            .testTag("settings_caller_origin_card")
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Settings3DOriginLookupIcon(isDark = glass.isDark)
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = "Caller Origin & Spam Check",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "Online reputation with cached & offline fallback",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = glass.mutedInk
+                                                    )
+                                                }
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(statusColor.copy(alpha = if (glass.isDark) 0.22f else 0.14f))
+                                                        .border(
+                                                            1.dp,
+                                                            statusColor.copy(alpha = 0.45f),
+                                                            RoundedCornerShape(999.dp)
+                                                        )
+                                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (networkStatus == NetworkStatus.OFFLINE) {
+                                                            Icons.Rounded.WifiOff
+                                                        } else {
+                                                            Icons.Rounded.Wifi
+                                                        },
+                                                        contentDescription = null,
+                                                        tint = statusColor,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                    Text(
+                                                        text = networkStatus.label,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = statusColor
+                                                    )
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(glass.glassFillSubtle)
+                                                    .border(1.dp, glass.borderTop.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Search,
+                                                    contentDescription = null,
+                                                    tint = glass.mutedInk,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    if (lookupInput.isEmpty()) {
+                                                        Text(
+                                                            text = "Enter +91 22 4000 1234, +1 415..., VM-HDFCBK",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.mutedInk,
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                    BasicTextField(
+                                                        value = lookupInput,
+                                                        onValueChange = { lookupInput = it },
+                                                        singleLine = true,
+                                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        ),
+                                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("caller_origin_input")
+                                                    )
+                                                }
+                                                if (lookupInput.isNotBlank()) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            scope.launch {
+                                                                isCheckingOnline = true
+                                                                val refreshed = viewModel.lookupPhoneIntelligence(
+                                                                    rawAddress = lookupInput,
+                                                                    savedContactName = savedMatch?.displayName,
+                                                                    forceRefresh = true
+                                                                )
+                                                                networkStatus = refreshed.networkStatus
+                                                                intelResult = refreshed
+                                                                isCheckingOnline = false
+                                                            }
+                                                        },
+                                                        modifier = Modifier.testTag("caller_origin_verify_button")
+                                                    ) {
+                                                        if (isCheckingOnline) {
+                                                            CircularProgressIndicator(
+                                                                modifier = Modifier.size(18.dp),
+                                                                strokeWidth = 2.dp,
+                                                                color = MaterialTheme.colorScheme.primary
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Refresh,
+                                                                contentDescription = "Verify number online",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(20.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            intelResult?.let { result ->
+                                                val info = result.origin
+                                                val displayEntityName = result.savedContactName
+                                                    ?: info.entityName
+                                                    ?: info.senderKind
+                                                val categoryLabel = when {
+                                                    result.savedContactName != null -> "Saved Contact"
+                                                    !info.entityCategory.isNullOrBlank() -> info.entityCategory
+                                                    else -> info.senderKind
+                                                }
+                                                val accent = when {
+                                                    result.isSpam -> glass.danger
+                                                    result.source == LookupSource.ONLINE_VERIFIED -> glass.success
+                                                    result.source == LookupSource.CACHED_OFFLINE -> Color(0xFF0EA5E9)
+                                                    result.source == LookupSource.LIMITED_FALLBACK -> glass.warning
+                                                    else -> MaterialTheme.colorScheme.primary
+                                                }
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(accent.copy(alpha = if (glass.isDark) 0.16f else 0.09f))
+                                                        .border(
+                                                            1.dp,
+                                                            accent.copy(alpha = 0.34f),
+                                                            RoundedCornerShape(16.dp)
+                                                        )
+                                                        .padding(12.dp)
+                                                        .testTag("caller_origin_result"),
+                                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.SpaceBetween
+                                                    ) {
+                                                        Text(
+                                                            text = "${info.flagEmoji}  $displayEntityName",
+                                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        Spacer(modifier = Modifier.width(8.dp))
+                                                        Text(
+                                                            text = when {
+                                                                result.isSpam -> "Spam Reported"
+                                                                result.savedContactName != null -> "Saved"
+                                                                else -> "Not Reported"
+                                                            },
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = accent
+                                                        )
+                                                    }
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.20f else 0.12f))
+                                                            .border(
+                                                                1.dp,
+                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
+                                                                RoundedCornerShape(999.dp)
+                                                            )
+                                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "Category: $categoryLabel",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                    if (result.savedContactName == null && info.entityName == null && categoryLabel == "Individual") {
+                                                        Text(
+                                                            text = "No public business listing found for this personal number.",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.mutedInk
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = "Country: ${info.countryName}${info.callingCode?.let { " ($it)" }.orEmpty()}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    if (!info.stateOrRegion.isNullOrBlank()) {
+                                                        Text(
+                                                            text = "State / Region: ${info.stateOrRegion}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.mutedInk
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = "Source: ${result.source.label}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = accent
+                                                    )
+                                                    if (!result.onlineStatusDetail.isNullOrBlank()) {
+                                                        Text(
+                                                            text = result.onlineStatusDetail,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.mutedInk
+                                                        )
+                                                    }
+                                                    if (result.spamReasons.isNotEmpty()) {
+                                                        result.spamReasons.forEach { reason ->
+                                                            Text(
+                                                                text = "• $reason",
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = glass.danger
+                                                            )
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = "Privacy: only digits checked online; SMS bodies never leave your device.",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = glass.mutedInk
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 item(key = "cat_security_note") {
                                     SectionLabel("SECURITY NOTE")
-                                    GlassCard(
-                                        shape = RoundedCornerShape(24.dp),
-                                        padding = PaddingValues(16.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                    val panelFill = frostedPanelFillBrush()
+                                    val panelBorder = frostedPanelBorderBrush()
+                                    val shape = RoundedCornerShape(24.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(shape)
+                                            .background(panelFill)
+                                            .border(1.1.dp, panelBorder, shape)
+                                            .padding(16.dp)
                                     ) {
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(
@@ -1162,7 +1540,8 @@ private fun SettingsNavRow(
     subtitle: String,
     onClick: () -> Unit,
     testTag: String,
-    secondaryTint: Color = tint
+    secondaryTint: Color = tint,
+    leadingBadge: (@Composable () -> Unit)? = null
 ) {
     val glass = LocalLumiGlass.current
     Row(
@@ -1173,7 +1552,11 @@ private fun SettingsNavRow(
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIconBadge(icon = icon, tint = tint, secondaryTint = secondaryTint)
+        if (leadingBadge != null) {
+            leadingBadge()
+        } else {
+            SettingsIconBadge(icon = icon, tint = tint, secondaryTint = secondaryTint)
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

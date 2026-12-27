@@ -79,7 +79,7 @@ private val DarkLowGlassPalette = LumiGlassPalette(
     glassFillSubtle = LumiDarkLowGlassFillSubtle,
     borderTop = LumiDarkLowBorderTop,
     borderBottom = LumiDarkLowBorderBottom,
-    specularSheen = Color(0x1CFFFFFF),
+    specularSheen = Color(0x1860A5FA),
     dockActivePill = Color(0xFF343C4E),
     incomingBubble = LumiDarkLowIncomingBubble,
     outgoingBubble = LumiDarkLowOutgoingBubble,
@@ -100,7 +100,7 @@ private val DarkMediumGlassPalette = LumiGlassPalette(
     glassFillSubtle = LumiDarkGlassFillSubtle,
     borderTop = LumiDarkGlassBorderTop,
     borderBottom = LumiDarkGlassBorderBottom,
-    specularSheen = Color(0x12FFFFFF),
+    specularSheen = Color(0x10475569),
     dockActivePill = Color(0xFF282D38),
     incomingBubble = LumiDarkIncomingBubble,
     outgoingBubble = LumiDarkOutgoingBubble,
@@ -136,16 +136,16 @@ private fun darkWallpaperGlassPalette(level: DarkModeLevel): LumiGlassPalette {
     return when (level) {
         DarkModeLevel.LOW -> DarkLowGlassPalette.copy(
             hasCustomWallpaper = true,
-            glassFill = Color(0x781B1F29),
-            glassFillStrong = Color(0x9C212633),
-            glassFillSubtle = Color(0x5E171B24),
-            borderTop = Color(0x66FFFFFF),
-            borderBottom = Color(0x2EFFFFFF),
-            specularSheen = Color(0x1EFFFFFF),
-            dockActivePill = Color(0x47FFFFFF),
-            incomingBubble = Color(0x881A1E28),
-            outgoingBubble = Color(0xB02B3548),
-            mutedInk = Color(0xFFE0E4EC)
+            glassFill = Color(0x66161B26),
+            glassFillStrong = Color(0x8A1B212E),
+            glassFillSubtle = Color(0x4F131722),
+            borderTop = Color(0x523E4A62),
+            borderBottom = Color(0x2E1E2430),
+            specularSheen = Color(0x1438BDF8),
+            dockActivePill = Color(0x443B4A66),
+            incomingBubble = Color(0x70161B26),
+            outgoingBubble = Color(0x961E2B42),
+            mutedInk = Color(0xFFB8C2D4)
         )
         DarkModeLevel.MEDIUM -> DarkMediumGlassPalette.copy(
             hasCustomWallpaper = true,
@@ -154,24 +154,24 @@ private fun darkWallpaperGlassPalette(level: DarkModeLevel): LumiGlassPalette {
             glassFillSubtle = LumiDarkWallpaperGlassFillSubtle,
             borderTop = LumiDarkWallpaperGlassBorderTop,
             borderBottom = LumiDarkWallpaperGlassBorderBottom,
-            specularSheen = Color(0x14FFFFFF),
-            dockActivePill = Color(0x40FFFFFF),
+            specularSheen = Color(0x0E334155),
+            dockActivePill = Color(0x3D2E384D),
             incomingBubble = LumiDarkWallpaperIncomingBubble,
             outgoingBubble = LumiDarkWallpaperOutgoingBubble,
-            mutedInk = Color(0xFFD4D4D8)
+            mutedInk = Color(0xFFA8B1C2)
         )
         DarkModeLevel.HIGH -> DarkHighGlassPalette.copy(
             hasCustomWallpaper = true,
-            glassFill = Color(0xB8050507),
-            glassFillStrong = Color(0xD608080B),
-            glassFillSubtle = Color(0x9E040406),
-            borderTop = Color(0x36FFFFFF),
-            borderBottom = Color(0x18FFFFFF),
-            specularSheen = Color(0x0AFFFFFF),
-            dockActivePill = Color(0x2BFFFFFF),
-            incomingBubble = Color(0xBA050507),
-            outgoingBubble = Color(0xD4141419),
-            mutedInk = Color(0xFFC4C4CC)
+            glassFill = Color(0x9E05070A),
+            glassFillStrong = Color(0xBD080A0F),
+            glassFillSubtle = Color(0x80040608),
+            borderTop = Color(0x3D252C38),
+            borderBottom = Color(0x1F161A22),
+            specularSheen = Color.Transparent,
+            dockActivePill = Color(0x331E2430),
+            incomingBubble = Color(0x9E05070A),
+            outgoingBubble = Color(0xB8141A24),
+            mutedInk = Color(0xFF949DAA)
         )
     }
 }

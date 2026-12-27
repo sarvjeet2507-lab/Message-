@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // Brand & Accent Tokens — serene crystalline azure for Light Mode
 val LumiAzureLight = Color(0xFF1D6CE5)
-val LumiAzureDark = Color(0xFFE4E4E7) // Clean neutral monochrome accent for Dark Mode
+val LumiAzureDark = Color(0xFF60A5FA) // Calm sapphire-blue accent in Dark Mode (no harsh white elements)
 val LumiCyanHighlight = Color(0xFF56CCF2)
 val LumiDeepBlue = Color(0xFF0E4FB5)
 
@@ -36,8 +36,8 @@ val LumiDarkLowInkMuted = Color(0xFFB8C0D0)
 // Dark Mode — Level 2: Medium (balanced deep graphite)
 val LumiDarkBg = Color(0xFF0E1014)
 val LumiDarkSurface = Color(0xFF14171D)
-val LumiDarkInk = Color(0xFFF5F5F7)
-val LumiDarkInkMuted = Color(0xFFAEB4C0)
+val LumiDarkInk = Color(0xFFD1D7E2)
+val LumiDarkInkMuted = Color(0xFF8C96A8)
 val LumiDarkGlassFill = Color(0xFF171A21)
 val LumiDarkGlassFillStrong = Color(0xFF1E222B)
 val LumiDarkGlassFillSubtle = Color(0xFF13161C)
@@ -59,13 +59,13 @@ val LumiDarkHighIncomingBubble = Color(0xFF0C0C10)
 val LumiDarkHighInkMuted = Color(0xFF9A9AA2)
 
 // Dark Mode translucent frosted glass used when a custom wallpaper is active
-val LumiDarkWallpaperGlassFill = Color(0x8C060606)
-val LumiDarkWallpaperGlassFillStrong = Color(0xB3090909)
-val LumiDarkWallpaperGlassFillSubtle = Color(0x700A0A0A)
-val LumiDarkWallpaperGlassBorderTop = Color(0x52FFFFFF)
-val LumiDarkWallpaperGlassBorderBottom = Color(0x22FFFFFF)
-val LumiDarkWallpaperOutgoingBubble = Color(0xB81E1E24)
-val LumiDarkWallpaperIncomingBubble = Color(0x940A0A0E)
+val LumiDarkWallpaperGlassFill = Color(0x7806080C)
+val LumiDarkWallpaperGlassFillStrong = Color(0x9C0A0D14)
+val LumiDarkWallpaperGlassFillSubtle = Color(0x5E080A10)
+val LumiDarkWallpaperGlassBorderTop = Color(0x47384256)
+val LumiDarkWallpaperGlassBorderBottom = Color(0x281D222D)
+val LumiDarkWallpaperOutgoingBubble = Color(0xB8182233)
+val LumiDarkWallpaperIncomingBubble = Color(0x880B0F17)
 
 // Semantic Status
 val LumiEmeraldLight = Color(0xFF0F9D7A)

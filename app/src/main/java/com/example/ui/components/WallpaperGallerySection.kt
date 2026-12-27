@@ -61,7 +61,7 @@ import com.example.data.model.WallpaperCategory
 import com.example.ui.theme.LocalLumiGlass
 
 /**
- * Virtualized LazyListScope items for the 122-entry wallpaper & theme gallery
+ * Virtualized LazyListScope items for the 161-entry wallpaper & theme gallery
  * so scrolling stays silky-smooth at 1Hz–185Hz with zero eager grid composition.
  */
 fun LazyListScope.wallpaperGalleryItems(
@@ -166,7 +166,7 @@ private fun WallpaperCategoryFilterBar(
                     selectedContainerColor = MaterialTheme.colorScheme.primary.copy(
                         alpha = if (glass.isDark) 0.28f else 0.16f
                     ),
-                    selectedLabelColor = if (glass.isDark) Color.White else MaterialTheme.colorScheme.primary
+                    selectedLabelColor = MaterialTheme.colorScheme.primary
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
@@ -196,7 +196,7 @@ private fun WallpaperPreviewCard(
     val shape = RoundedCornerShape(22.dp)
     val borderColor = when {
         selected -> accent
-        glass.isDark -> Color.White.copy(alpha = 0.16f)
+        glass.isDark -> glass.borderTop
         else -> glass.borderTop
     }
 
@@ -259,13 +259,13 @@ private fun WallpaperPreviewCard(
             Text(
                 text = "8K UHD",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
+                color = if (glass.isDark) Color(0xFFCBD5E1) else Color(0xFFF1F5F9),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color(0x99000000))
-                    .border(0.7.dp, Color(0x66FFFFFF), RoundedCornerShape(8.dp))
+                    .border(0.7.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             )
         }
@@ -278,13 +278,13 @@ private fun WallpaperPreviewCard(
                     .size(26.dp)
                     .clip(CircleShape)
                     .background(accent)
-                    .border(1.2.dp, Color.White, CircleShape),
+                    .border(1.2.dp, if (glass.isDark) Color(0xFF0A0D14) else Color.White, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Selected wallpaper",
-                    tint = Color.White,
+                    tint = Color(0xFF07101C),
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -298,7 +298,7 @@ private fun WallpaperPreviewCard(
             Text(
                 text = wallpaper.title,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
+                color = Color(0xFFDCE3EE),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -314,13 +314,13 @@ private fun WallpaperPreviewCard(
                         .background(
                             Brush.linearGradient(listOf(accent, secondary))
                         )
-                        .border(0.6.dp, Color.White.copy(alpha = 0.75f), CircleShape)
+                        .border(0.6.dp, accent.copy(alpha = 0.6f), CircleShape)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = wallpaper.category.label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFE4E4E7),
+                    color = Color(0xFFA8B3C5),
                     maxLines = 1
                 )
             }

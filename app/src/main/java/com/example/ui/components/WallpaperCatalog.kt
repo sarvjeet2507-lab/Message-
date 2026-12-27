@@ -17,11 +17,15 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size as CoilSize
 import com.example.R
 import com.example.data.model.AppWallpaper
 import com.example.data.model.WallpaperBaseArt
@@ -51,13 +55,12 @@ fun WallpaperBaseArt.toDrawableRes(): Int? = when (this) {
     WallpaperBaseArt.MOON_CRESCENT -> R.drawable.wp_moon_crescent_1798281153232
     WallpaperBaseArt.BLACK_HOLE_GOLD -> R.drawable.wp_blackhole_gold_1798281017733
     WallpaperBaseArt.BLACK_HOLE_VIOLET -> R.drawable.wp_blackhole_violet_1798281019096
-    WallpaperBaseArt.ANIME_INFINITE -> R.drawable.img_wp_anime_infinite_1798276230965
-    WallpaperBaseArt.ANIME_SHADOW -> R.drawable.img_wp_anime_shadow_1798276230583
-    WallpaperBaseArt.ANIME_RONIN -> R.drawable.img_wp_anime_ronin_1798279592371
-    WallpaperBaseArt.ANIME_SPIRIT -> R.drawable.img_wp_anime_spirit_1798279588694
-    WallpaperBaseArt.ANIME_AZURE -> R.drawable.wp_anime_azure_1798281019077
-    WallpaperBaseArt.ANIME_CRIMSON -> R.drawable.wp_anime_crimson_1798281153997
-    WallpaperBaseArt.ANIME_GOLD -> R.drawable.wp_anime_gold_1798281141726
+    WallpaperBaseArt.GALAXY_ANDROMEDA -> R.drawable.wp_galaxy_andromeda_1798377501290
+    WallpaperBaseArt.GALAXY_CRIMSON -> R.drawable.wp_galaxy_crimson_1798377505143
+    WallpaperBaseArt.GALAXY_EMERALD -> R.drawable.wp_galaxy_emerald_1798377502538
+    WallpaperBaseArt.MILKYWAY_CORE -> R.drawable.wp_milkyway_core_1798377499784
+    WallpaperBaseArt.MILKYWAY_AURORA -> R.drawable.wp_milkyway_aurora_1798377504381
+    WallpaperBaseArt.MILKYWAY_DESERT -> R.drawable.wp_milkyway_desert_1798377504099
 }
 
 @DrawableRes
@@ -155,13 +158,28 @@ fun WallpaperArtwork(
         }
     }
 
+    val context = LocalContext.current
+    val imageModel = remember(drawableRes, isThumbnail, context) {
+        if (isThumbnail) {
+            drawableRes
+        } else {
+            ImageRequest.Builder(context)
+                .data(drawableRes)
+                .size(CoilSize.ORIGINAL)
+                .allowHardware(true)
+                .crossfade(false)
+                .build()
+        }
+    }
+
     Box(modifier = modifier) {
         AsyncImage(
-            model = drawableRes,
+            model = imageModel,
             contentDescription = if (isThumbnail) wallpaper.title else null,
             placeholder = previewPainter,
             error = previewPainter,
             contentScale = ContentScale.Crop,
+            filterQuality = if (isThumbnail) FilterQuality.Medium else FilterQuality.High,
             colorFilter = colorFilter,
             modifier = Modifier
                 .fillMaxSize()
