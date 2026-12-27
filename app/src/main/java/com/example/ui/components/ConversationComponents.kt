@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,7 +48,8 @@ fun ConversationRowCard(
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
     showSpamIndicator: Boolean = true,
-    showOutgoingPrefix: Boolean = false
+    showOutgoingPrefix: Boolean = false,
+    onAvatarClick: (() -> Unit)? = null
 ) {
     val glass = LocalLumiGlass.current
     GlassCard(
@@ -59,11 +64,32 @@ fun ConversationRowCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ContactAvatar(
-                displayName = conversation.displayName,
-                photoUri = conversation.photoUri,
-                size = 50.dp
-            )
+            if (onAvatarClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(50.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClick = onAvatarClick
+                        )
+                        .semantics { contentDescription = "Open profile for ${conversation.displayName}" }
+                        .testTag("conversation_avatar_${conversation.threadKey}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ContactAvatar(
+                        displayName = conversation.displayName,
+                        photoUri = conversation.photoUri,
+                        size = 50.dp
+                    )
+                }
+            } else {
+                ContactAvatar(
+                    displayName = conversation.displayName,
+                    photoUri = conversation.photoUri,
+                    size = 50.dp
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(

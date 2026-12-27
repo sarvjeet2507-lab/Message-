@@ -89,7 +89,8 @@ data class ContactProfile(
     val jobTitle: String? = null,
     val address: String? = null,
     val note: String? = null,
-    val isSavedContact: Boolean = false
+    val isSavedContact: Boolean = false,
+    val lookupKey: String? = null
 )
 
 data class SimCardInfo(
@@ -139,7 +140,8 @@ data class LumiSettings(
     val hasCompletedInitialSmsSync: Boolean = false,
     val lastSmsSyncTimestamp: Long = 0L,
     val usePhoneDefaultHeaderIcon: Boolean = false,
-    val wallpaperId: String = AppWallpaper.DEFAULT.id
+    val wallpaperId: String = AppWallpaper.DEFAULT.id,
+    val chatWallpapers: Map<String, String> = emptyMap()
 )
 
 sealed interface LoadResult<out T> {

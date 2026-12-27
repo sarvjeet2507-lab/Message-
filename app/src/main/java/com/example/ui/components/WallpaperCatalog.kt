@@ -40,6 +40,9 @@ fun WallpaperBaseArt.toDrawableRes(): Int? = when (this) {
     WallpaperBaseArt.OCEAN_BIOLUM -> R.drawable.img_wp_ocean_biolum_1798279394420
     WallpaperBaseArt.OCEAN_SUNSET -> R.drawable.img_wp_ocean_sunset_1798279394401
     WallpaperBaseArt.BEACH_LAGOON -> R.drawable.img_wp_beach_1798276229958
+    WallpaperBaseArt.BEACH_SUNSET -> R.drawable.wp_beach_sunset_1798303674891
+    WallpaperBaseArt.BEACH_PINK -> R.drawable.wp_beach_pink_1798303832506
+    WallpaperBaseArt.BEACH_MOONLIGHT -> R.drawable.wp_beach_moonlight_1798303674205
     WallpaperBaseArt.SPACE_NEBULA -> R.drawable.img_wp_space_1798276229355
     WallpaperBaseArt.SPACE_SATURN -> R.drawable.img_wp_space_saturn_1798279579361
     WallpaperBaseArt.SPACE_GALAXY -> R.drawable.img_wp_space_galaxy_1798279578487

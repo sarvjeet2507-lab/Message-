@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -23,15 +27,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.AppWallpaper
 import com.example.data.model.WallpaperBaseArt
 import com.example.data.model.WallpaperCategory
@@ -308,6 +322,111 @@ private fun WallpaperPreviewCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFFE4E4E7),
                     maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Full-screen frosted-glass picker allowing users to assign a custom 8K wallpaper
+ * to an individual chat (or reset back to the global app wallpaper).
+ */
+@Composable
+fun ChatWallpaperPickerDialog(
+    chatName: String,
+    currentWallpaperId: String?,
+    onSelectWallpaper: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val glass = LocalLumiGlass.current
+    var selectedCategory by rememberSaveable { mutableStateOf(WallpaperCategory.ALL) }
+    val effectiveSelectedId = currentWallpaperId ?: AppWallpaper.DEFAULT.id
+    val backdropColor = when {
+        glass.isHighDark -> Color(0xF5020203)
+        glass.isDark -> Color(0xEE0C0F16)
+        else -> Color(0xF0F4F8FF)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backdropColor)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("chat_wallpaper_picker_close")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close wallpaper picker",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Chat Wallpaper",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = chatName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.mutedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (!currentWallpaperId.isNullOrBlank()) {
+                    TextButton(
+                        onClick = {
+                            onSelectWallpaper(null)
+                            onDismiss()
+                        },
+                        modifier = Modifier.testTag("chat_wallpaper_reset_default")
+                    ) {
+                        Text("Use Default")
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                wallpaperGalleryItems(
+                    selectedCategory = selectedCategory,
+                    onSelectCategory = { selectedCategory = it },
+                    selectedWallpaperId = effectiveSelectedId,
+                    onSelectWallpaper = { wp ->
+                        onSelectWallpaper(if (wp.id == AppWallpaper.DEFAULT.id) null else wp.id)
+                        onDismiss()
+                    }
                 )
             }
         }

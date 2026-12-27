@@ -15,6 +15,7 @@ import com.example.data.model.LumiSettings
 import com.example.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 
 private val Context.lumiDataStore: DataStore<Preferences> by preferencesDataStore(name = "lumi_settings")
 
@@ -36,6 +37,7 @@ class LumiPreferences(private val context: Context) {
         val LAST_SMS_SYNC_TIMESTAMP = longPreferencesKey("last_sms_sync_timestamp")
         val USE_PHONE_DEFAULT_HEADER_ICON = booleanPreferencesKey("use_phone_default_header_icon")
         val SELECTED_WALLPAPER_ID = stringPreferencesKey("selected_wallpaper_id")
+        val CHAT_WALLPAPERS_JSON = stringPreferencesKey("chat_wallpapers_json")
     }
 
     val settings: Flow<LumiSettings> = context.lumiDataStore.data.map { prefs ->
@@ -57,7 +59,8 @@ class LumiPreferences(private val context: Context) {
             hasCompletedInitialSmsSync = prefs[Keys.HAS_COMPLETED_INITIAL_SMS_SYNC] ?: false,
             lastSmsSyncTimestamp = prefs[Keys.LAST_SMS_SYNC_TIMESTAMP] ?: 0L,
             usePhoneDefaultHeaderIcon = prefs[Keys.USE_PHONE_DEFAULT_HEADER_ICON] ?: false,
-            wallpaperId = prefs[Keys.SELECTED_WALLPAPER_ID] ?: AppWallpaper.DEFAULT.id
+            wallpaperId = prefs[Keys.SELECTED_WALLPAPER_ID] ?: AppWallpaper.DEFAULT.id,
+            chatWallpapers = decodeChatWallpapers(prefs[Keys.CHAT_WALLPAPERS_JSON])
         )
     }
 
@@ -131,5 +134,41 @@ class LumiPreferences(private val context: Context) {
 
     suspend fun setWallpaper(wallpaperId: String) {
         context.lumiDataStore.edit { it[Keys.SELECTED_WALLPAPER_ID] = wallpaperId }
+    }
+
+    suspend fun setChatWallpaper(threadKey: String, wallpaperId: String?) {
+        if (threadKey.isBlank()) return
+        context.lumiDataStore.edit { prefs ->
+            val current = decodeChatWallpapers(prefs[Keys.CHAT_WALLPAPERS_JSON]).toMutableMap()
+            if (wallpaperId.isNullOrBlank() || wallpaperId == AppWallpaper.DEFAULT.id) {
+                current.remove(threadKey)
+            } else {
+                current[threadKey] = wallpaperId
+            }
+            prefs[Keys.CHAT_WALLPAPERS_JSON] = encodeChatWallpapers(current)
+        }
+    }
+
+    private fun decodeChatWallpapers(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = LinkedHashMap<String, String>(obj.length())
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k)
+                if (k.isNotBlank() && v.isNotBlank()) result[k] = v
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun encodeChatWallpapers(map: Map<String, String>): String {
+        val obj = JSONObject()
+        for ((k, v) in map) {
+            obj.put(k, v)
+        }
+        return obj.toString()
     }
 }

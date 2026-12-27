@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.core.MessageCategoryClassifier
 import com.example.ui.components.ConversationRowCard
 import com.example.ui.components.DefaultSmsBanner
 import com.example.ui.components.EmptyStateGlass
@@ -84,6 +85,7 @@ fun InboxScreen(
                 spam++
                 continue
             }
+            if (!MessageCategoryClassifier.isServiceInboxConversation(conv)) continue
             val projected = conv.copy(
                 lastMessagePreview = conv.lastIncomingPreview,
                 lastTimestamp = conv.lastIncomingTimestamp,
@@ -252,9 +254,9 @@ fun InboxScreen(
                     EmptyStateGlass(
                         title = if (query.isBlank()) stringResource(R.string.no_messages_yet) else "No matching messages",
                         subtitle = if (query.isBlank()) {
-                            "Real SMS conversations from your Android device will appear here automatically."
+                            "Messages from banks, companies, telecom operators, OTPs & spam appear here."
                         } else {
-                            "Try searching by contact name, phone number, or keyword."
+                            "Try searching by sender, keyword, or OTP."
                         },
                         icon = {
                             Icon(

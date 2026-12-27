@@ -133,13 +133,13 @@ fun LiquidBackdrop(
             isHighDark -> Brush.verticalGradient(listOf(Color(0xFF020203), Color(0xFF010102)))
             glass.isDark && customRes != null -> when (glass.darkLevel) {
                 com.example.data.model.DarkModeLevel.LOW -> Brush.verticalGradient(
-                    listOf(Color(0x38000000), Color(0x28000000), Color(0x47000000))
+                    listOf(Color(0x6E000000), Color(0x28000000), Color(0x52000000))
                 )
                 com.example.data.model.DarkModeLevel.MEDIUM -> Brush.verticalGradient(
-                    listOf(Color(0x6E000000), Color(0x52000000), Color(0x88000000))
+                    listOf(Color(0x8A000000), Color(0x52000000), Color(0x8C000000))
                 )
                 com.example.data.model.DarkModeLevel.HIGH -> Brush.verticalGradient(
-                    listOf(Color(0xA6000000), Color(0x8C000000), Color(0xBA000000))
+                    listOf(Color(0xBD000000), Color(0x8C000000), Color(0xC2000000))
                 )
             }
             glass.isDark -> when (glass.darkLevel) {

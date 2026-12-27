@@ -29,13 +29,18 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -81,20 +86,29 @@ fun ContactProfileGlassDialog(
     onTogglePin: () -> Unit,
     onToggleSpam: () -> Unit,
     onToggleBlock: () -> Unit,
-    onDeleteConversation: () -> Unit
+    onDeleteConversation: () -> Unit,
+    onEditContact: (() -> Unit)? = null,
+    onMessage: (() -> Unit)? = null,
+    onShareContact: (() -> Unit)? = null,
+    chatWallpaperLabel: String? = null,
+    onPickChatWallpaper: (() -> Unit)? = null
 ) {
     val glass = LocalLumiGlass.current
     val scrollState = rememberScrollState()
 
-    val outerScrim = remember(glass.isDark) {
-        if (glass.isDark) Color(0xCC060C18) else Color(0x88E6F1FC)
+    val outerScrim = remember(glass.isDark, glass.isHighDark) {
+        when {
+            glass.isHighDark -> Color(0xDF020203)
+            glass.isDark -> Color(0xCC06090F)
+            else -> Color(0x88E6F1FC)
+        }
     }
-    val heroCardBrush = remember(glass.isDark) {
+    val heroCardBrush = remember(glass.isDark, glass.isHighDark) {
         Brush.verticalGradient(
-            colors = if (glass.isDark) {
-                listOf(Color(0xD91A2E4D), Color(0xC2101D33))
-            } else {
-                listOf(Color(0xE8FFFFFF), Color(0xCCF0F7FF))
+            colors = when {
+                glass.isHighDark -> listOf(Color(0xF00B0B0F), Color(0xEB060609))
+                glass.isDark -> listOf(Color(0xEB1B202B), Color(0xE011151D))
+                else -> listOf(Color(0xF0FFFFFF), Color(0xD6F0F7FF))
             }
         )
     }
@@ -252,8 +266,18 @@ fun ContactProfileGlassDialog(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            if (onMessage != null) {
+                                ProfileActionOrb(
+                                    icon = Icons.Rounded.ChatBubbleOutline,
+                                    label = "Message",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    onClick = onMessage,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "profile_message_action"
+                                )
+                            }
                             ProfileActionOrb(
                                 icon = Icons.Rounded.Call,
                                 label = "Call",
@@ -262,14 +286,16 @@ fun ContactProfileGlassDialog(
                                 modifier = Modifier.weight(1f),
                                 testTag = "profile_call_action"
                             )
-                            ProfileActionOrb(
-                                icon = Icons.Rounded.ContentCopy,
-                                label = "Copy",
-                                tint = MaterialTheme.colorScheme.primary,
-                                onClick = { onCopyNumber(profile.primaryPhone) },
-                                modifier = Modifier.weight(1f),
-                                testTag = "profile_copy_action"
-                            )
+                            if (onEditContact != null) {
+                                ProfileActionOrb(
+                                    icon = if (profile.isSavedContact) Icons.Rounded.Edit else Icons.Rounded.PersonAdd,
+                                    label = if (profile.isSavedContact) "Edit" else "Save",
+                                    tint = Color(0xFF8B5CF6),
+                                    onClick = onEditContact,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "profile_edit_action"
+                                )
+                            }
                             ProfileActionOrb(
                                 icon = Icons.Rounded.PushPin,
                                 label = if (isPinned) "Unpin" else "Pin",
@@ -277,6 +303,41 @@ fun ContactProfileGlassDialog(
                                 onClick = onTogglePin,
                                 modifier = Modifier.weight(1f),
                                 testTag = "profile_pin_action"
+                            )
+                        }
+
+                        if (onShareContact != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ProfileActionOrb(
+                                    icon = Icons.Rounded.ContentCopy,
+                                    label = "Copy Number",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    onClick = { onCopyNumber(profile.primaryPhone) },
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "profile_copy_action"
+                                )
+                                ProfileActionOrb(
+                                    icon = Icons.Rounded.Share,
+                                    label = "Share",
+                                    tint = Color(0xFF06B6D4),
+                                    onClick = onShareContact,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "profile_share_action"
+                                )
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            ProfileActionOrb(
+                                icon = Icons.Rounded.ContentCopy,
+                                label = "Copy Number",
+                                tint = MaterialTheme.colorScheme.primary,
+                                onClick = { onCopyNumber(profile.primaryPhone) },
+                                modifier = Modifier.fillMaxWidth(),
+                                testTag = "profile_copy_action"
                             )
                         }
                     }
@@ -382,6 +443,19 @@ fun ContactProfileGlassDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (onPickChatWallpaper != null) {
+                            ProfileControlRow(
+                                icon = Icons.Rounded.Wallpaper,
+                                label = if (chatWallpaperLabel.isNullOrBlank()) {
+                                    "Chat wallpaper • App default"
+                                } else {
+                                    "Chat wallpaper • $chatWallpaperLabel"
+                                },
+                                tint = MaterialTheme.colorScheme.primary,
+                                onClick = onPickChatWallpaper,
+                                testTag = "profile_chat_wallpaper_button"
+                            )
+                        }
                         ProfileControlRow(
                             icon = Icons.Rounded.WarningAmber,
                             label = if (isSpam) "Mark as not spam" else "Mark as spam",

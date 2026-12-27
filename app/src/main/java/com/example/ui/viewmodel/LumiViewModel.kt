@@ -10,6 +10,7 @@ import com.example.core.DisplayOptimizationStatus
 import com.example.core.PhoneNumberUtils
 import com.example.data.model.BlockedNumber
 import com.example.data.model.ContactInfo
+import com.example.data.model.ContactProfile
 import com.example.data.model.Conversation
 import com.example.data.model.LumiSettings
 import com.example.data.model.ScheduledSms
@@ -529,6 +530,45 @@ class LumiViewModel(
             container.preferences.setWallpaper(wallpaperId)
             val label = com.example.data.model.AppWallpaper.fromId(wallpaperId).title
             _events.emit("Wallpaper applied: $label")
+        }
+    }
+
+    fun setChatWallpaper(threadKey: String, wallpaperId: String?) {
+        viewModelScope.launch {
+            container.preferences.setChatWallpaper(threadKey, wallpaperId)
+            if (wallpaperId.isNullOrBlank() || wallpaperId == com.example.data.model.AppWallpaper.DEFAULT.id) {
+                _events.emit("Chat wallpaper reset to app default.")
+            } else {
+                val label = com.example.data.model.AppWallpaper.fromId(wallpaperId).title
+                _events.emit("Chat wallpaper set: $label")
+            }
+        }
+    }
+
+    fun createEditContactIntent(profile: ContactProfile): Intent {
+        val numericId = profile.contactId?.toLongOrNull()
+        return if (profile.isSavedContact && numericId != null) {
+            val contactUri = if (!profile.lookupKey.isNullOrBlank()) {
+                android.provider.ContactsContract.Contacts.getLookupUri(numericId, profile.lookupKey)
+            } else {
+                android.content.ContentUris.withAppendedId(
+                    android.provider.ContactsContract.Contacts.CONTENT_URI,
+                    numericId
+                )
+            }
+            Intent(Intent.ACTION_EDIT).apply {
+                setDataAndType(contactUri, android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                putExtra("finishActivityOnSaveCompleted", true)
+            }
+        } else {
+            Intent(android.provider.ContactsContract.Intents.Insert.ACTION).apply {
+                type = android.provider.ContactsContract.RawContacts.CONTENT_TYPE
+                putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, profile.primaryPhone)
+                if (profile.displayName != profile.primaryPhone) {
+                    putExtra(android.provider.ContactsContract.Intents.Insert.NAME, profile.displayName)
+                }
+                putExtra("finishActivityOnSaveCompleted", true)
+            }
         }
     }
 

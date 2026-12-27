@@ -21,6 +21,9 @@ enum class WallpaperBaseArt {
     OCEAN_BIOLUM,
     OCEAN_SUNSET,
     BEACH_LAGOON,
+    BEACH_SUNSET,
+    BEACH_PINK,
+    BEACH_MOONLIGHT,
     SPACE_NEBULA,
     SPACE_SATURN,
     SPACE_GALAXY,
@@ -79,16 +82,28 @@ data class AppWallpaper(
             isHeroOriginal = true
         )
 
-        val BEACH_LAGOON = AppWallpaper(
-            id = "beach_lagoon",
-            title = "Tropical Lagoon",
-            subtitle = "Beaches • 8K Ultra HD Theme",
-            category = WallpaperCategory.BEACH,
-            accentHex = 0xFF06B6D4L,
-            secondaryAccentHex = 0xFF2DD4BFL,
-            baseArt = WallpaperBaseArt.BEACH_LAGOON,
-            overlayStyle = WallpaperOverlayStyle.SUNBEAMS,
-            isHeroOriginal = true
+        // ── 20 BEACH WALLPAPERS & THEMES ────────────────────────────────────────
+        private val beachEntries: List<AppWallpaper> = listOf(
+            beachItem("beach_lagoon", "Tropical Lagoon", WallpaperBaseArt.BEACH_LAGOON, 0xFF06B6D4, 0xFF2DD4BF, isHero = true, overlay = WallpaperOverlayStyle.SUNBEAMS),
+            beachItem("beach_sunset", "Golden Palm Sunset", WallpaperBaseArt.BEACH_SUNSET, 0xFFF97316, 0xFFFBBF24, isHero = true, overlay = WallpaperOverlayStyle.SUNBEAMS),
+            beachItem("beach_pink", "Pink Sand Cove", WallpaperBaseArt.BEACH_PINK, 0xFFEC4899, 0xFF2DD4BF, isHero = true, overlay = WallpaperOverlayStyle.RIPPLES),
+            beachItem("beach_moonlight", "Moonlit Palm Shore", WallpaperBaseArt.BEACH_MOONLIGHT, 0xFF38BDF8, 0xFF818CF8, isHero = true, overlay = WallpaperOverlayStyle.STARS),
+            beachItem("beach_turquoise_bay", "Turquoise Bay", WallpaperBaseArt.BEACH_LAGOON, 0xFF14B8A6, 0xFF67E8F9, hue = -14f, sat = 1.24f, tint = 0xFF0F766E, tintA = 0.16f, mirror = true, overlay = WallpaperOverlayStyle.RIPPLES),
+            beachItem("beach_coral_sunset", "Coral Horizon", WallpaperBaseArt.BEACH_SUNSET, 0xFFFB7185, 0xFFF97316, hue = -22f, sat = 1.30f, tint = 0xFF9F1239, tintA = 0.20f, mirror = true, scale = 1.08f),
+            beachItem("beach_maldives_azure", "Maldives Azure", WallpaperBaseArt.BEACH_PINK, 0xFF0EA5E9, 0xFF38BDF8, hue = -24f, sat = 1.22f, tint = 0xFF0369A1, tintA = 0.18f, mirror = true, scale = 1.12f),
+            beachItem("beach_starry_cove", "Starlight Shore", WallpaperBaseArt.BEACH_MOONLIGHT, 0xFF6366F1, 0xFF38BDF8, hue = 18f, sat = 1.20f, bright = -6f, tint = 0xFF1E1B4B, tintA = 0.24f, mirror = true, overlay = WallpaperOverlayStyle.STARS),
+            beachItem("beach_amber_palms", "Amber Palm Glow", WallpaperBaseArt.BEACH_SUNSET, 0xFFEAB308, 0xFFF59E0B, hue = 18f, sat = 1.32f, tint = 0xFF92400E, tintA = 0.20f, scale = 1.12f, overlay = WallpaperOverlayStyle.SUNBEAMS),
+            beachItem("beach_emerald_island", "Emerald Atoll", WallpaperBaseArt.BEACH_LAGOON, 0xFF10B981, 0xFF34D399, hue = -36f, sat = 1.26f, tint = 0xFF065F46, tintA = 0.20f, scale = 1.10f),
+            beachItem("beach_rose_sand", "Blush Coral Beach", WallpaperBaseArt.BEACH_PINK, 0xFFF43F5E, 0xFFF472B6, hue = 14f, sat = 1.28f, tint = 0xFF881337, tintA = 0.18f, overlay = WallpaperOverlayStyle.PETALS, scale = 1.08f),
+            beachItem("beach_biolum_palms", "Bioluminescent Tide", WallpaperBaseArt.BEACH_MOONLIGHT, 0xFF06B6D4, 0xFF22D3EE, hue = -28f, sat = 1.36f, tint = 0xFF0C4A6E, tintA = 0.20f, scale = 1.12f, overlay = WallpaperOverlayStyle.RIPPLES),
+            beachItem("beach_violet_dusk", "Violet Dusk Coast", WallpaperBaseArt.BEACH_SUNSET, 0xFF8B5CF6, 0xFFEC4899, hue = -54f, sat = 1.25f, bright = -8f, tint = 0xFF4C1D95, tintA = 0.26f, overlay = WallpaperOverlayStyle.CRESCENT_GLOW),
+            beachItem("beach_bora_crystal", "Crystal Reef", WallpaperBaseArt.BEACH_LAGOON, 0xFF38BDF8, 0xFF93C5FD, hue = 12f, sat = 1.15f, bright = 6f, tint = 0xFF0284C7, tintA = 0.14f, mirror = true, scale = 1.15f),
+            beachItem("beach_tropical_mint", "Mint Lagoon", WallpaperBaseArt.BEACH_PINK, 0xFF2DD4BF, 0xFF34D399, hue = -42f, sat = 1.20f, tint = 0xFF047857, tintA = 0.18f, scale = 1.14f),
+            beachItem("beach_midnight_lagoon", "Midnight Surf Cove", WallpaperBaseArt.BEACH_MOONLIGHT, 0xFF94A3B8, 0xFF38BDF8, hue = 0f, sat = 0.50f, bright = -18f, tint = 0xFF020617, tintA = 0.34f, overlay = WallpaperOverlayStyle.CRESCENT_GLOW),
+            beachItem("beach_peach_shore", "Peach Horizon", WallpaperBaseArt.BEACH_SUNSET, 0xFFFB923C, 0xFFFDA4AF, hue = -8f, sat = 1.20f, bright = 4f, tint = 0xFF9A3412, tintA = 0.14f, mirror = true, scale = 1.14f),
+            beachItem("beach_sapphire_cove", "Sapphire Cove", WallpaperBaseArt.BEACH_LAGOON, 0xFF2563EB, 0xFF38BDF8, hue = 22f, sat = 1.24f, bright = -6f, tint = 0xFF1E3A8A, tintA = 0.22f, overlay = WallpaperOverlayStyle.RIPPLES),
+            beachItem("beach_sunset_reef", "Sunset Coral Reef", WallpaperBaseArt.BEACH_PINK, 0xFFF97316, 0xFFEC4899, hue = 36f, sat = 1.28f, tint = 0xFF9A3412, tintA = 0.22f, mirror = true, overlay = WallpaperOverlayStyle.SUNBEAMS),
+            beachItem("beach_aurora_coast", "Aurora Palm Bay", WallpaperBaseArt.BEACH_MOONLIGHT, 0xFF10B981, 0xFF2DD4BF, hue = -56f, sat = 1.26f, tint = 0xFF064E3B, tintA = 0.22f, overlay = WallpaperOverlayStyle.AURORA)
         )
 
         // ── 20 NATURE WALLPAPERS & THEMES ───────────────────────────────────────
@@ -235,15 +250,15 @@ data class AppWallpaper(
             animeItem("anime_violet_tempest", "Violet Tempest Mage", WallpaperBaseArt.ANIME_AZURE, 0xFF8B5CF6, 0xFFC084FC, hue = 62f, sat = 1.30f, tint = 0xFF4C1D95, tintA = 0.26f, scale = 1.10f, overlay = WallpaperOverlayStyle.STARS)
         )
 
-        val entries: List<AppWallpaper> = buildList(122) {
+        val entries: List<AppWallpaper> = buildList(141) {
             add(DEFAULT)
             addAll(natureEntries)
             addAll(oceanEntries)
+            addAll(beachEntries)
             addAll(spaceEntries)
             addAll(moonEntries)
             addAll(blackHoleEntries)
             addAll(animeEntries)
-            add(BEACH_LAGOON)
         }
 
         private val byIdMap: Map<String, AppWallpaper> = entries.associateBy { it.id }
@@ -452,6 +467,40 @@ data class AppWallpaper(
             title = title,
             subtitle = "Anime • 8K Ultra HD Theme",
             category = WallpaperCategory.ANIME,
+            accentHex = accent,
+            secondaryAccentHex = secondary,
+            baseArt = base,
+            hueShiftDeg = hue,
+            saturation = sat,
+            brightness = bright,
+            tintHex = tint,
+            tintAlpha = tintA,
+            overlayStyle = overlay,
+            mirrorX = mirror,
+            scale = scale,
+            isHeroOriginal = isHero
+        )
+
+        private fun beachItem(
+            id: String,
+            title: String,
+            base: WallpaperBaseArt,
+            accent: Long,
+            secondary: Long,
+            hue: Float = 0f,
+            sat: Float = 1.0f,
+            bright: Float = 0f,
+            tint: Long = 0x00000000L,
+            tintA: Float = 0f,
+            overlay: WallpaperOverlayStyle = WallpaperOverlayStyle.NONE,
+            mirror: Boolean = false,
+            scale: Float = 1.0f,
+            isHero: Boolean = false
+        ) = AppWallpaper(
+            id = id,
+            title = title,
+            subtitle = "Beach • 8K Ultra HD Theme",
+            category = WallpaperCategory.BEACH,
             accentHex = accent,
             secondaryAccentHex = secondary,
             baseArt = base,

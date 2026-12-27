@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.MotionEvent
 import com.example.core.RefreshDemand
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,6 +43,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.core.MessageCategoryClassifier
 import com.example.data.model.AppTab
 import com.example.data.model.AppWallpaper
 import com.example.sms.NotificationHelper
@@ -79,7 +81,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
 
         val app = application as LumiApplication
         pendingDeepLinkAddress.value = extractTargetAddress(intent)
@@ -209,7 +220,13 @@ fun LumiAppRoot(
 
     val unreadInboxCount = remember(conversations) {
         conversations.sumOf { conv ->
-            if (!conv.isBlocked && !conv.isSpam && conv.hasIncomingMessage) conv.unreadCount else 0
+            if (!conv.isBlocked && !conv.isSpam && conv.hasIncomingMessage &&
+                MessageCategoryClassifier.isServiceInboxConversation(conv)
+            ) {
+                conv.unreadCount
+            } else {
+                0
+            }
         }
     }
 

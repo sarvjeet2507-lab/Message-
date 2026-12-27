@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
@@ -113,7 +114,9 @@ import com.example.core.AttachmentMeta
 import com.example.core.ChatShareHelper
 import com.example.core.FormatUtils
 import com.example.core.PhoneNumberUtils
+import com.example.data.model.AppWallpaper
 import com.example.data.model.ContactProfile
+import com.example.data.model.DarkModeLevel
 import com.example.data.model.MessageStatus
 import com.example.data.model.SmsMessage
 import com.example.sms.VoiceAudioPlayer
@@ -121,6 +124,7 @@ import com.example.sms.VoiceAudioRecorder
 import com.example.sms.createTempCameraPhotoUri
 import com.example.sms.formatDurationSeconds
 import com.example.ui.components.ChatAttachmentSheet
+import com.example.ui.components.ChatWallpaperPickerDialog
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.ContactProfileGlassDialog
 import com.example.ui.components.DefaultSmsBanner
@@ -129,6 +133,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassScheduleMessageDialog
 import com.example.ui.components.GlassSearchBar
 import com.example.ui.components.ShareContactPickerSheet
+import com.example.ui.components.WallpaperArtwork
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 import kotlinx.coroutines.delay
@@ -164,6 +169,7 @@ fun ConversationScreen(
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showDetailsSheet by remember { mutableStateOf(false) }
+    var showChatWallpaperPicker by remember { mutableStateOf(false) }
     var loadedProfile by remember(address) { mutableStateOf<ContactProfile?>(null) }
     var isLoadingProfile by remember(address) { mutableStateOf(false) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
@@ -177,6 +183,11 @@ fun ConversationScreen(
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var selectedSimId by remember(settings.preferredSimId) {
         mutableIntStateOf(settings.preferredSimId)
+    }
+
+    val customChatWallpaperId = settings.chatWallpapers[threadKey]
+    val customChatWallpaper = remember(customChatWallpaperId) {
+        customChatWallpaperId?.let { AppWallpaper.fromId(it) }?.takeIf { it != AppWallpaper.DEFAULT }
     }
 
     // Voice recording & playback state
@@ -411,14 +422,46 @@ fun ConversationScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .imePadding()
-    ) {
-        // Frosted Top App Bar
-        GlassCard(
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (customChatWallpaper != null) {
+            WallpaperArtwork(
+                wallpaper = customChatWallpaper,
+                isThumbnail = false,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (glass.isDark) {
+                            when (glass.darkLevel) {
+                                DarkModeLevel.LOW -> Brush.verticalGradient(
+                                    listOf(Color(0x52000000), Color(0x28000000), Color(0x47000000))
+                                )
+                                DarkModeLevel.MEDIUM -> Brush.verticalGradient(
+                                    listOf(Color(0x78000000), Color(0x4A000000), Color(0x7A000000))
+                                )
+                                DarkModeLevel.HIGH -> Brush.verticalGradient(
+                                    listOf(Color(0xA8000000), Color(0x7A000000), Color(0xAD000000))
+                                )
+                            }
+                        } else {
+                            Brush.verticalGradient(
+                                listOf(Color(0x4DFFFFFF), Color(0x26FFFFFF), Color(0x52FFFFFF))
+                            )
+                        }
+                    )
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .imePadding()
+        ) {
+            // Frosted Top App Bar
+            GlassCard(
             strong = true,
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             padding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
@@ -478,6 +521,16 @@ fun ConversationScreen(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = "Search conversation",
                         tint = glass.mutedInk
+                    )
+                }
+                IconButton(
+                    onClick = { showChatWallpaperPicker = true },
+                    modifier = Modifier.testTag("conversation_wallpaper_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Wallpaper,
+                        contentDescription = "Change chat wallpaper",
+                        tint = if (customChatWallpaper != null) MaterialTheme.colorScheme.primary else glass.mutedInk
                     )
                 }
                 IconButton(
@@ -1059,6 +1112,7 @@ fun ConversationScreen(
                 modifier = Modifier.navigationBarsPadding()
             )
         }
+        }
     }
 
     if (showDetailsSheet) {
@@ -1072,8 +1126,9 @@ fun ConversationScreen(
                 isSavedContact = displayName != address
             )
         }
+        val activeProfile = loadedProfile ?: fallbackProfile
         ContactProfileGlassDialog(
-            profile = loadedProfile ?: fallbackProfile,
+            profile = activeProfile,
             isLoading = isLoadingProfile,
             isPinned = conversation?.isPinned == true,
             isSpam = conversation?.isSpam == true,
@@ -1090,10 +1145,35 @@ fun ConversationScreen(
                     }
                 }
             },
+            onEditContact = {
+                val editIntent = viewModel.createEditContactIntent(activeProfile)
+                runCatching {
+                    editIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(editIntent)
+                }.onFailure {
+                    viewModel.emitMessage("No Contacts app available to edit this contact.")
+                }
+            },
+            onShareContact = {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "${activeProfile.displayName}\n${activeProfile.primaryPhone}")
+                }
+                runCatching {
+                    context.startActivity(Intent.createChooser(shareIntent, "Share contact"))
+                }.onFailure {
+                    viewModel.emitMessage("Unable to share contact.")
+                }
+            },
             onCopyNumber = { textToCopy ->
                 val cm = ContextCompat.getSystemService(context, ClipboardManager::class.java)
                 cm?.setPrimaryClip(ClipData.newPlainText("Contact info", textToCopy))
                 viewModel.emitMessage("Copied $textToCopy")
+            },
+            chatWallpaperLabel = customChatWallpaper?.title,
+            onPickChatWallpaper = {
+                showDetailsSheet = false
+                showChatWallpaperPicker = true
             },
             onTogglePin = {
                 viewModel.togglePin(threadKey)
@@ -1115,6 +1195,17 @@ fun ConversationScreen(
                 showDetailsSheet = false
                 showDeleteConversationConfirm = true
             }
+        )
+    }
+
+    if (showChatWallpaperPicker) {
+        ChatWallpaperPickerDialog(
+            chatName = displayName,
+            currentWallpaperId = customChatWallpaperId,
+            onSelectWallpaper = { selectedId ->
+                viewModel.setChatWallpaper(threadKey, selectedId)
+            },
+            onDismiss = { showChatWallpaperPicker = false }
         )
     }
 

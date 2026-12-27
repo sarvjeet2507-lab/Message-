@@ -87,6 +87,7 @@ class ContactsRepository(private val context: Context) {
                 Uri.encode(address)
             )
             var contactId: String? = fallbackContact?.id
+            var lookupKey: String? = null
             var displayName: String = fallbackContact?.displayName ?: address
             var photoUri: String? = fallbackContact?.photoUri
 
@@ -96,7 +97,8 @@ class ContactsRepository(private val context: Context) {
                     ContactsContract.PhoneLookup._ID,
                     ContactsContract.PhoneLookup.DISPLAY_NAME,
                     ContactsContract.PhoneLookup.PHOTO_URI,
-                    ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI
+                    ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI,
+                    ContactsContract.PhoneLookup.LOOKUP_KEY
                 ),
                 null,
                 null,
@@ -108,6 +110,7 @@ class ContactsRepository(private val context: Context) {
                     photoUri = c.getString(2)?.takeIf { it.isNotBlank() }
                         ?: c.getString(3)?.takeIf { it.isNotBlank() }
                         ?: photoUri
+                    lookupKey = c.getString(4)?.takeIf { it.isNotBlank() }
                 }
             }
 
@@ -211,7 +214,8 @@ class ContactsRepository(private val context: Context) {
                 jobTitle = jobTitle,
                 address = postalAddress,
                 note = note,
-                isSavedContact = true
+                isSavedContact = true,
+                lookupKey = lookupKey
             )
         }.getOrDefault(defaultProfile)
     }
