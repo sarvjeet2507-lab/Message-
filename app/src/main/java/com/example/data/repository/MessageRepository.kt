@@ -225,7 +225,8 @@ class MessageRepository(
                 lastIncomingPreview = lastIncoming?.body.orEmpty(),
                 lastIncomingTimestamp = lastIncoming?.timestamp ?: 0L,
                 isMmsLastIncoming = lastIncoming?.isMms == true,
-                isLastOutgoing = !latest.isIncoming
+                isLastOutgoing = !latest.isIncoming,
+                isArchived = meta?.isArchived == true
             )
         }.sortedWith(
             compareByDescending<Conversation> { it.isPinned }
@@ -410,6 +411,28 @@ class MessageRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+    }
+
+    suspend fun setArchived(threadKey: String, archived: Boolean) = withContext(Dispatchers.IO) {
+        val existing = dao.getConversationMeta(threadKey) ?: ConversationMetaEntity(threadKey = threadKey)
+        dao.upsertConversationMeta(
+            existing.copy(
+                isArchived = archived,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun toggleArchive(threadKey: String): Boolean = withContext(Dispatchers.IO) {
+        val existing = dao.getConversationMeta(threadKey) ?: ConversationMetaEntity(threadKey = threadKey)
+        val newValue = !existing.isArchived
+        dao.upsertConversationMeta(
+            existing.copy(
+                isArchived = newValue,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        newValue
     }
 
     suspend fun setSpamStatus(threadKey: String, isSpam: Boolean, reasons: List<String> = emptyList()) =

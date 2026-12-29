@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import com.example.LumiApplication
+import com.example.core.PhoneNumberUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -30,13 +32,40 @@ class SmsReceivedReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                app.container.messageRepository.saveIncomingMessage(
+                val container = app.container
+                val settings = container.preferences.settings.first()
+                val blocked = container.messageRepository.isBlocked(sender)
+                val contacts = container.contactsRepository.loadDeviceContacts().getOrDefault(emptyList())
+                val threadKey = PhoneNumberUtils.normalizeKey(sender)
+                val isKnown = contacts.any { it.normalizedKey == threadKey }
+
+                val spamResult = if (settings.spamProtectorEnabled) {
+                    container.spamDetector.analyze(sender, fullBody, isKnown)
+                } else {
+                    null
+                }
+
+                container.messageRepository.saveIncomingMessage(
                     address = sender,
                     body = fullBody,
                     timestamp = timestamp,
                     subscriptionId = subId,
                     writeToProvider = false
                 )
+
+                if (spamResult?.isSuspicious == true) {
+                    container.messageRepository.setSpamStatus(
+                        threadKey = threadKey,
+                        isSpam = true,
+                        reasons = spamResult.reasons
+                    )
+                    if (settings.autoBlockSpamEnabled && !blocked) {
+                        container.messageRepository.blockNumber(
+                            rawNumber = sender,
+                            label = "Auto-blocked Spam"
+                        )
+                    }
+                }
             } finally {
                 pendingResult.finish()
             }

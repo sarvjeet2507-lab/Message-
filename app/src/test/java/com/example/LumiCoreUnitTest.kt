@@ -206,6 +206,33 @@ class LumiCoreUnitTest {
                 com.example.data.model.AppWallpaper.countForCategory(category)
             )
         }
+
+        // Verify zero cross-category baseArt sharing
+        val artToCategories = mutableMapOf<com.example.data.model.WallpaperBaseArt, MutableSet<com.example.data.model.WallpaperCategory>>()
+        entries.filter { it.baseArt != com.example.data.model.WallpaperBaseArt.NONE }.forEach { wp ->
+            artToCategories.getOrPut(wp.baseArt) { mutableSetOf() }.add(wp.category)
+        }
+        val overlapping = artToCategories.filterValues { it.size > 1 }
+        assertTrue(
+            "Expected zero cross-category wallpaper artwork overlap, found: $overlapping",
+            overlapping.isEmpty()
+        )
+    }
+
+    @Test
+    fun `swipeAction parses valid names and falls back safely`() {
+        assertEquals(
+            com.example.data.model.SwipeAction.ARCHIVE,
+            com.example.data.model.SwipeAction.fromName("ARCHIVE", com.example.data.model.SwipeAction.DELETE)
+        )
+        assertEquals(
+            com.example.data.model.SwipeAction.DELETE,
+            com.example.data.model.SwipeAction.fromName("UNKNOWN_VALUE", com.example.data.model.SwipeAction.DELETE)
+        )
+        assertEquals(
+            com.example.data.model.SwipeAction.NONE,
+            com.example.data.model.SwipeAction.fromName("NONE", com.example.data.model.SwipeAction.ARCHIVE)
+        )
     }
 
     @Test
@@ -242,6 +269,27 @@ class LumiCoreUnitTest {
         )
         assertTrue(apkScam.isSuspicious)
         assertTrue(apkScam.score >= 40)
+
+        val echallan = detector.analyze(
+            sender = "+919800001122",
+            body = "Your e-challan pending notice. Pay traffic fine now via https://challan.cyou",
+            isKnownContact = false
+        )
+        assertTrue(echallan.isSuspicious)
+
+        val taskScam = detector.analyze(
+            sender = "+919800003344",
+            body = "Join our telegram task and like and earn daily income!",
+            isKnownContact = false
+        )
+        assertTrue(taskScam.isSuspicious)
+
+        val normalText = detector.analyze(
+            sender = "+919812345678",
+            body = "Hey, are we still meeting for coffee at 5 pm today?",
+            isKnownContact = false
+        )
+        assertFalse(normalText.isSuspicious)
     }
 
     @Test

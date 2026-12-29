@@ -13,6 +13,7 @@ object Routes {
     const val SCHEDULED_MESSAGES = "scheduled_messages"
     const val BACKUP_RESTORE = "backup_restore"
     const val RECENTLY_DELETED = "recently_deleted"
+    const val ARCHIVED = "archived"
     const val ABOUT = "about"
     const val CONVERSATION = "conversation/{address}"
 

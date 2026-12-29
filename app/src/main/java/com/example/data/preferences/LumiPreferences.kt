@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppWallpaper
 import com.example.data.model.DarkModeLevel
 import com.example.data.model.LumiSettings
+import com.example.data.model.SwipeAction
 import com.example.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,10 +26,13 @@ class LumiPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DARK_MODE_LEVEL = stringPreferencesKey("dark_mode_level")
         val SPAM_PROTECTOR_ENABLED = booleanPreferencesKey("spam_protector_enabled")
+        val AUTO_BLOCK_SPAM_ENABLED = booleanPreferencesKey("auto_block_spam_enabled")
         val SHOW_SPAM_MESSAGES = booleanPreferencesKey("show_spam_messages")
         val HIDE_NOTIFICATION_PREVIEWS = booleanPreferencesKey("hide_notification_previews")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
+        val NOTIFICATION_RINGTONE_URI = stringPreferencesKey("notification_ringtone_uri")
+        val NOTIFICATION_RINGTONE_NAME = stringPreferencesKey("notification_ringtone_name")
         val PREFERRED_SIM_ID = intPreferencesKey("preferred_sim_id")
         val HAS_SEEN_DEFAULT_PROMPT = booleanPreferencesKey("has_seen_default_prompt")
         val USER_DECLINED_DEFAULT_SMS = booleanPreferencesKey("user_declined_default_sms")
@@ -39,6 +43,8 @@ class LumiPreferences(private val context: Context) {
         val USE_PHONE_DEFAULT_HEADER_ICON = booleanPreferencesKey("use_phone_default_header_icon")
         val SELECTED_WALLPAPER_ID = stringPreferencesKey("selected_wallpaper_id")
         val CHAT_WALLPAPERS_JSON = stringPreferencesKey("chat_wallpapers_json")
+        val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
+        val SWIPE_RIGHT_ACTION = stringPreferencesKey("swipe_right_action")
     }
 
     val settings: Flow<LumiSettings> = context.lumiDataStore.data.map { prefs ->
@@ -49,10 +55,13 @@ class LumiPreferences(private val context: Context) {
             themeMode = themeMode,
             darkModeLevel = darkLevel,
             spamProtectorEnabled = prefs[Keys.SPAM_PROTECTOR_ENABLED] ?: true,
+            autoBlockSpamEnabled = prefs[Keys.AUTO_BLOCK_SPAM_ENABLED] ?: true,
             showSpamMessages = prefs[Keys.SHOW_SPAM_MESSAGES] ?: true,
             hideNotificationPreviews = prefs[Keys.HIDE_NOTIFICATION_PREVIEWS] ?: false,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
+            notificationRingtoneUri = prefs[Keys.NOTIFICATION_RINGTONE_URI] ?: "",
+            notificationRingtoneName = prefs[Keys.NOTIFICATION_RINGTONE_NAME] ?: "ringtone file.mp3",
             preferredSimId = prefs[Keys.PREFERRED_SIM_ID] ?: -1,
             hasSeenDefaultSmsPrompt = prefs[Keys.HAS_SEEN_DEFAULT_PROMPT] ?: false,
             userDeclinedDefaultSms = prefs[Keys.USER_DECLINED_DEFAULT_SMS] ?: false,
@@ -62,7 +71,9 @@ class LumiPreferences(private val context: Context) {
             lastSmsSyncTimestamp = prefs[Keys.LAST_SMS_SYNC_TIMESTAMP] ?: 0L,
             usePhoneDefaultHeaderIcon = prefs[Keys.USE_PHONE_DEFAULT_HEADER_ICON] ?: false,
             wallpaperId = prefs[Keys.SELECTED_WALLPAPER_ID] ?: AppWallpaper.DEFAULT.id,
-            chatWallpapers = decodeChatWallpapers(prefs[Keys.CHAT_WALLPAPERS_JSON])
+            chatWallpapers = decodeChatWallpapers(prefs[Keys.CHAT_WALLPAPERS_JSON]),
+            swipeLeftAction = SwipeAction.fromName(prefs[Keys.SWIPE_LEFT_ACTION], SwipeAction.DELETE),
+            swipeRightAction = SwipeAction.fromName(prefs[Keys.SWIPE_RIGHT_ACTION], SwipeAction.ARCHIVE)
         )
     }
 
@@ -76,6 +87,10 @@ class LumiPreferences(private val context: Context) {
 
     suspend fun setSpamProtectorEnabled(enabled: Boolean) {
         context.lumiDataStore.edit { it[Keys.SPAM_PROTECTOR_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoBlockSpamEnabled(enabled: Boolean) {
+        context.lumiDataStore.edit { it[Keys.AUTO_BLOCK_SPAM_ENABLED] = enabled }
     }
 
     suspend fun setShowSpamMessages(show: Boolean) {
@@ -92,6 +107,13 @@ class LumiPreferences(private val context: Context) {
 
     suspend fun setVibrationEnabled(enabled: Boolean) {
         context.lumiDataStore.edit { it[Keys.VIBRATION_ENABLED] = enabled }
+    }
+
+    suspend fun setNotificationRingtone(uri: String, displayName: String) {
+        context.lumiDataStore.edit {
+            it[Keys.NOTIFICATION_RINGTONE_URI] = uri
+            it[Keys.NOTIFICATION_RINGTONE_NAME] = displayName.ifBlank { "ringtone file.mp3" }
+        }
     }
 
     suspend fun setPreferredSimId(subId: Int) {
@@ -153,6 +175,14 @@ class LumiPreferences(private val context: Context) {
             }
             prefs[Keys.CHAT_WALLPAPERS_JSON] = encodeChatWallpapers(current)
         }
+    }
+
+    suspend fun setSwipeLeftAction(action: SwipeAction) {
+        context.lumiDataStore.edit { it[Keys.SWIPE_LEFT_ACTION] = action.name }
+    }
+
+    suspend fun setSwipeRightAction(action: SwipeAction) {
+        context.lumiDataStore.edit { it[Keys.SWIPE_RIGHT_ACTION] = action.name }
     }
 
     private fun decodeChatWallpapers(raw: String?): Map<String, String> {

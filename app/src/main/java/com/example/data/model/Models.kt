@@ -24,6 +24,17 @@ enum class DarkModeLevel(val levelNumber: Int, val shortLabel: String, val label
     }
 }
 
+enum class SwipeAction(val label: String) {
+    ARCHIVE("Archive"),
+    DELETE("Delete"),
+    NONE("Off");
+
+    companion object {
+        fun fromName(name: String?, fallback: SwipeAction): SwipeAction =
+            entries.firstOrNull { it.name == name } ?: fallback
+    }
+}
+
 enum class MessageStatus {
     RECEIVED,
     PENDING,
@@ -66,7 +77,8 @@ data class Conversation(
     val lastIncomingPreview: String = "",
     val lastIncomingTimestamp: Long = 0L,
     val isMmsLastIncoming: Boolean = false,
-    val isLastOutgoing: Boolean = false
+    val isLastOutgoing: Boolean = false,
+    val isArchived: Boolean = false
 )
 
 data class ContactInfo(
@@ -129,10 +141,13 @@ data class LumiSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val darkModeLevel: DarkModeLevel = DarkModeLevel.MEDIUM,
     val spamProtectorEnabled: Boolean = true,
+    val autoBlockSpamEnabled: Boolean = true,
     val showSpamMessages: Boolean = true,
     val hideNotificationPreviews: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val notificationRingtoneUri: String = "",
+    val notificationRingtoneName: String = "ringtone file.mp3",
     val preferredSimId: Int = -1,
     val hasSeenDefaultSmsPrompt: Boolean = false,
     val userDeclinedDefaultSms: Boolean = false,
@@ -142,7 +157,9 @@ data class LumiSettings(
     val lastSmsSyncTimestamp: Long = 0L,
     val usePhoneDefaultHeaderIcon: Boolean = false,
     val wallpaperId: String = AppWallpaper.DEFAULT.id,
-    val chatWallpapers: Map<String, String> = emptyMap()
+    val chatWallpapers: Map<String, String> = emptyMap(),
+    val swipeLeftAction: SwipeAction = SwipeAction.DELETE,
+    val swipeRightAction: SwipeAction = SwipeAction.ARCHIVE
 )
 
 sealed interface LoadResult<out T> {

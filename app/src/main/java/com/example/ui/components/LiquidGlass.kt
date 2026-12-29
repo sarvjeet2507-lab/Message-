@@ -612,7 +612,8 @@ fun FloatingLiquidDock(
     selectedTab: AppTab,
     unreadInboxCount: Int,
     onSelectTab: (AppTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unreadChatsCount: Int = 0
 ) {
     val glass = LocalLumiGlass.current
     val wallpaper = LocalLumiWallpaper.current
@@ -1031,19 +1032,37 @@ fun FloatingLiquidDock(
                                         AppTab.CONTACTS -> DockIcon3DContacts(selected = isSelected, size = 28.dp)
                                         AppTab.SETTINGS -> DockIcon3DSettings(selected = isSelected, size = 28.dp)
                                     }
-                                    if (tab == AppTab.INBOX && unreadInboxCount > 0) {
+                                    val badgeCount = when (tab) {
+                                        AppTab.INBOX -> unreadInboxCount
+                                        AppTab.CHATS -> unreadChatsCount
+                                        else -> 0
+                                    }
+                                    if (badgeCount > 0) {
+                                        val badgeLabel = if (badgeCount > 99) "99+" else badgeCount.toString()
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .size(9.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFFFF3B30))
+                                                .background(Color(0xFFEF4444))
                                                 .border(
                                                     1.2.dp,
-                                                    if (glass.isDark) Color(0xFF0E1117) else Color.White,
+                                                    if (glass.isDark) Color(0xFF0E1117) else Color(0xFFF3F7FC),
                                                     CircleShape
                                                 )
-                                        )
+                                                .padding(horizontal = 4.dp, vertical = 1.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = badgeLabel,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                                    lineHeight = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp)
+                                                ),
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(3.dp))

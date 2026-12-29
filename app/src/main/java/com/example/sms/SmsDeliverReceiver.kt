@@ -60,15 +60,23 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 )
 
                 val threadKey = PhoneNumberUtils.normalizeKey(sender)
-                if (spamResult?.isSuspicious == true) {
+                val isDetectedSpam = spamResult?.isSuspicious == true
+                if (spamResult != null && isDetectedSpam) {
                     container.messageRepository.setSpamStatus(
                         threadKey = threadKey,
                         isSpam = true,
                         reasons = spamResult.reasons
                     )
+                    if (settings.autoBlockSpamEnabled && !blocked) {
+                        container.messageRepository.blockNumber(
+                            rawNumber = sender,
+                            label = "Auto-blocked Spam"
+                        )
+                    }
                 }
 
-                if (!blocked && settings.notificationsEnabled) {
+                val isBlockedNow = blocked || (isDetectedSpam && settings.autoBlockSpamEnabled)
+                if (!isBlockedNow && settings.notificationsEnabled) {
                     val matchedContact = contacts.firstOrNull { it.normalizedKey == threadKey }
                     val displayName = matchedContact?.displayName ?: sender
                     NotificationHelper.showIncomingSmsNotification(
@@ -80,7 +88,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         photoUri = matchedContact?.photoUri,
                         hidePreview = settings.hideNotificationPreviews,
                         enableVibration = settings.vibrationEnabled,
-                        isSpam = spamResult?.isSuspicious == true
+                        isSpam = isDetectedSpam,
+                        ringtoneUri = settings.notificationRingtoneUri
                     )
                 }
             } finally {

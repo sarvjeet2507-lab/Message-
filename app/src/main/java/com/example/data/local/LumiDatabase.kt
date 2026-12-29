@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScheduledSmsEntity::class,
         DeletedMessageTombstoneEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class LumiDatabase : RoomDatabase() {
@@ -41,6 +41,14 @@ abstract class LumiDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE conversation_meta ADD COLUMN isArchived INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun getInstance(context: Context): LumiDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -48,7 +56,7 @@ abstract class LumiDatabase : RoomDatabase() {
                     LumiDatabase::class.java,
                     "lumi_messages.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

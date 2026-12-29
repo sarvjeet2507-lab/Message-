@@ -52,6 +52,7 @@ import com.example.ui.components.FloatingLiquidDock
 import com.example.ui.components.LiquidBackdrop
 import com.example.ui.navigation.Routes
 import com.example.ui.screens.AboutLumiScreen
+import com.example.ui.screens.ArchivedMessagesScreen
 import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.BlockedNumbersScreen
 import com.example.ui.screens.ChatsScreen
@@ -220,7 +221,7 @@ fun LumiAppRoot(
 
     val unreadInboxCount = remember(conversations) {
         conversations.sumOf { conv ->
-            if (!conv.isBlocked && !conv.isSpam && conv.hasIncomingMessage &&
+            if (!conv.isBlocked && !conv.isArchived && !conv.isSpam && conv.hasIncomingMessage &&
                 MessageCategoryClassifier.isServiceInboxConversation(conv)
             ) {
                 conv.unreadCount
@@ -229,18 +230,16 @@ fun LumiAppRoot(
             }
         }
     }
-    val totalUnreadBadgeCount = remember(conversations) {
+    val unreadChatsCount = remember(conversations) {
         conversations.sumOf { conv ->
-            if (!conv.isBlocked && !conv.isSpam && conv.hasIncomingMessage) {
+            if (!conv.isBlocked && !conv.isArchived && !conv.isSpam && conv.hasIncomingMessage &&
+                !MessageCategoryClassifier.isServiceInboxConversation(conv)
+            ) {
                 conv.unreadCount
             } else {
                 0
             }
         }
-    }
-    val appBadgeContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(totalUnreadBadgeCount) {
-        com.example.sms.NotificationHelper.updateAppIconBadgeCount(appBadgeContext, totalUnreadBadgeCount)
     }
 
     val selectedTab = remember(currentRoute) {
@@ -338,7 +337,8 @@ fun LumiAppRoot(
                 composable(Routes.CHATS) {
                     ChatsScreen(
                         viewModel = viewModel,
-                        onOpenConversation = { addr -> navController.navigate(Routes.conversation(addr)) }
+                        onOpenConversation = { addr -> navController.navigate(Routes.conversation(addr)) },
+                        onOpenArchived = { navController.navigate(Routes.ARCHIVED) }
                     )
                 }
 
@@ -360,6 +360,7 @@ fun LumiAppRoot(
                         onOpenScheduled = { navController.navigate(Routes.SCHEDULED_MESSAGES) },
                         onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) },
                         onOpenRecentlyDeleted = { navController.navigate(Routes.RECENTLY_DELETED) },
+                        onOpenArchived = { navController.navigate(Routes.ARCHIVED) },
                         onOpenAbout = { navController.navigate(Routes.ABOUT) }
                     )
                 }
@@ -435,6 +436,14 @@ fun LumiAppRoot(
                     )
                 }
 
+                composable(Routes.ARCHIVED) {
+                    ArchivedMessagesScreen(
+                        viewModel = viewModel,
+                        onOpenConversation = { addr -> navController.navigate(Routes.conversation(addr)) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
                 composable(Routes.ABOUT) {
                     AboutLumiScreen(onBack = { navController.popBackStack() })
                 }
@@ -450,6 +459,7 @@ fun LumiAppRoot(
                 FloatingLiquidDock(
                     selectedTab = selectedTab,
                     unreadInboxCount = unreadInboxCount,
+                    unreadChatsCount = unreadChatsCount,
                     onSelectTab = { tab ->
                         navController.navigate(tab.route) {
                             popUpTo(navController.graph.findStartDestination().id) {

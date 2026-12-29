@@ -4,10 +4,17 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +25,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -43,14 +55,24 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +85,7 @@ import com.example.core.PhoneOriginLookup
 import com.example.data.model.AppWallpaper
 import com.example.data.model.ContactProfile
 import com.example.data.model.Conversation
+import com.example.data.model.SwipeAction
 import com.example.ui.components.ChatWallpaperPickerDialog
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.ContactProfileGlassDialog
@@ -73,6 +96,7 @@ import com.example.ui.components.FrostedConfirmDialog
 import com.example.ui.components.FrostedGlassActionMenuDialog
 import com.example.ui.components.FrostedMultiSelectBar
 import com.example.ui.components.GlassSearchBar
+import com.example.ui.components.SwipeableConversationRow
 import com.example.ui.components.frostedPanelBorderBrush
 import com.example.ui.components.frostedPanelFillBrush
 import com.example.ui.theme.LocalLumiGlass
@@ -88,7 +112,8 @@ private enum class ChatsFilter(val label: String) {
 @Composable
 fun ChatsScreen(
     viewModel: LumiViewModel,
-    onOpenConversation: (String) -> Unit
+    onOpenConversation: (String) -> Unit,
+    onOpenArchived: () -> Unit
 ) {
     val context = LocalContext.current
     val conversations by viewModel.allConversations.collectAsStateWithLifecycle()
@@ -122,11 +147,14 @@ fun ChatsScreen(
         }
     }
 
+    val archivedCount = remember(conversations) {
+        conversations.count { it.isArchived && !it.isBlocked }
+    }
     val filtered = remember(conversations, query, filter) {
         val trimmed = query.trim()
         buildList(conversations.size) {
             for (conv in conversations) {
-                if (conv.isBlocked) continue
+                if (conv.isBlocked || conv.isArchived) continue
                 // Separate banks, companies, telecom operators, OTPs & spam into Inbox
                 if (MessageCategoryClassifier.isServiceInboxConversation(conv)) continue
                 val matchesFilter = when (filter) {
@@ -147,16 +175,79 @@ fun ChatsScreen(
         }
     }
     val allVisibleKeys = remember(filtered) { filtered.map { it.threadKey } }
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val revealThresholdPx = remember(density) { with(density) { 52.dp.toPx() } }
+    var isArchivedRevealed by remember { mutableStateOf(false) }
+    var pullOffsetPx by remember { mutableFloatStateOf(0f) }
 
-    LazyColumn(
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120
+        }.collect { scrolledPastTop ->
+            if (scrolledPastTop) {
+                isArchivedRevealed = false
+                pullOffsetPx = 0f
+            }
+        }
+    }
+
+    val nestedScrollConnection = remember(listState, revealThresholdPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y < -16f && isArchivedRevealed) {
+                    isArchivedRevealed = false
+                    pullOffsetPx = 0f
+                } else if (source == NestedScrollSource.UserInput && available.y < 0f && pullOffsetPx > 0f) {
+                    val consumed = available.y.coerceAtLeast(-pullOffsetPx)
+                    pullOffsetPx += consumed
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                val atTop = listState.firstVisibleItemIndex == 0 &&
+                    listState.firstVisibleItemScrollOffset == 0
+                if (source == NestedScrollSource.UserInput && atTop && available.y > 0f) {
+                    pullOffsetPx = (pullOffsetPx + available.y).coerceAtMost(revealThresholdPx * 1.6f)
+                    if (pullOffsetPx >= revealThresholdPx) {
+                        isArchivedRevealed = true
+                    }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                pullOffsetPx = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val showArchivedSection = isArchivedRevealed || pullOffsetPx > revealThresholdPx * 0.35f
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .widthIn(max = 680.dp)
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 128.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .nestedScroll(nestedScrollConnection)
     ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .widthIn(max = 680.dp)
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 128.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         if (isSelectionMode) {
             item(key = "multi_select_bar") {
                 FrostedMultiSelectBar(
@@ -177,45 +268,11 @@ fun ChatsScreen(
         }
 
         item(key = "title") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.tab_chats),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                if (!isSelectionMode && allVisibleKeys.isNotEmpty()) {
-                    val pillFill = frostedPanelFillBrush()
-                    val pillBorder = frostedPanelBorderBrush()
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(pillFill)
-                            .border(1.dp, pillBorder, RoundedCornerShape(16.dp))
-                            .clickable { selectedThreadKeys = allVisibleKeys.toSet() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("chats_select_all_button"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SelectAll,
-                            contentDescription = "Select all chats",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Select All",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
+            Text(
+                text = stringResource(R.string.tab_chats),
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
             Text(
                 text = "Personal contacts & unknown numbers",
                 style = MaterialTheme.typography.bodyMedium,
@@ -231,6 +288,96 @@ fun ChatsScreen(
                 placeholder = stringResource(R.string.search_conversations),
                 testTag = "chats_search_input"
             )
+        }
+
+        item(key = "archived_banner") {
+            AnimatedVisibility(
+                visible = showArchivedSection,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            ) {
+                val archFill = frostedPanelFillBrush()
+                val archBorder = frostedPanelBorderBrush()
+                val archShape = RoundedCornerShape(20.dp)
+                val archAccent = if (glass.isDark) Color(0xFF5EEAD4) else Color(0xFF0F766E)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp)
+                        .shadow(
+                            elevation = if (glass.isDark) 8.dp else 6.dp,
+                            shape = archShape,
+                            ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x181D4E89),
+                            spotColor = if (glass.isDark) Color(0x44000000) else Color(0x141D4E89)
+                        )
+                        .clip(archShape)
+                        .background(archFill)
+                        .border(1.1.dp, archBorder, archShape)
+                        .clickable {
+                            isArchivedRevealed = false
+                            pullOffsetPx = 0f
+                            onOpenArchived()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .testTag("chats_archived_section_row"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF14B8A6).copy(alpha = if (glass.isDark) 0.24f else 0.14f))
+                            .border(1.dp, Color(0xFF14B8A6).copy(alpha = 0.42f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Archive,
+                            contentDescription = "Archived Messages",
+                            tint = archAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Archived",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (archivedCount == 0) {
+                                "Swipe any chat to archive"
+                            } else {
+                                "$archivedCount archived conversation(s)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.mutedInk
+                        )
+                    }
+                    if (archivedCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF14B8A6).copy(alpha = if (glass.isDark) 0.28f else 0.16f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = archivedCount.toString(),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = archAccent
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Open Archived Messages",
+                        tint = glass.mutedInk,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
 
         item(key = "filters") {
@@ -300,32 +447,46 @@ fun ChatsScreen(
         } else {
             items(filtered, key = { it.threadKey }, contentType = { "conversation" }) { conv ->
                 val selected = selectedThreadKeys.contains(conv.threadKey)
-                ConversationRowCard(
-                    conversation = conv,
+                SwipeableConversationRow(
+                    swipeLeftAction = settings.swipeLeftAction,
+                    swipeRightAction = settings.swipeRightAction,
                     isSelectionMode = isSelectionMode,
-                    isSelected = selected,
-                    showOriginTag = true,
-                    onOpen = {
-                        if (isSelectionMode) {
-                            selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
-                        } else {
-                            onOpenConversation(conv.address)
+                    onSwipeAction = { action ->
+                        when (action) {
+                            SwipeAction.ARCHIVE -> viewModel.setArchived(conv.threadKey, true)
+                            SwipeAction.DELETE -> pendingBulkDelete = listOf(conv.threadKey)
+                            SwipeAction.NONE -> Unit
                         }
-                    },
-                    onLongPress = {
-                        if (isSelectionMode) {
-                            selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
-                        } else {
-                            actionMenuTarget = conv
-                        }
-                    },
-                    onAvatarClick = { profileTarget = conv },
-                    onTogglePin = { viewModel.togglePin(conv.threadKey) },
-                    showSpamIndicator = false,
-                    showOutgoingPrefix = true
-                )
+                    }
+                ) {
+                    ConversationRowCard(
+                        conversation = conv,
+                        isSelectionMode = isSelectionMode,
+                        isSelected = selected,
+                        showOriginTag = true,
+                        onOpen = {
+                            if (isSelectionMode) {
+                                selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                            } else {
+                                onOpenConversation(conv.address)
+                            }
+                        },
+                        onLongPress = {
+                            if (isSelectionMode) {
+                                selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                            } else {
+                                actionMenuTarget = conv
+                            }
+                        },
+                        onAvatarClick = { profileTarget = conv },
+                        onTogglePin = { viewModel.togglePin(conv.threadKey) },
+                        showSpamIndicator = false,
+                        showOutgoingPrefix = true
+                    )
+                }
             }
         }
+    }
     }
 
     actionMenuTarget?.let { conv ->
@@ -363,12 +524,28 @@ fun ChatsScreen(
                     onClick = { wallpaperTarget = conv }
                 ),
                 FrostedActionItem(
+                    id = "select_all",
+                    label = "Select All",
+                    subtitle = "Select all ${allVisibleKeys.size} chat(s)",
+                    icon = Icons.Rounded.SelectAll,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { selectedThreadKeys = allVisibleKeys.toSet() }
+                ),
+                FrostedActionItem(
                     id = "select_multiple",
                     label = "Select Multiple",
                     subtitle = "Choose multiple chats to delete",
                     icon = Icons.Rounded.CheckBox,
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = { selectedThreadKeys = setOf(conv.threadKey) }
+                ),
+                FrostedActionItem(
+                    id = "archive",
+                    label = "Archive",
+                    subtitle = "Move to Archived Messages",
+                    icon = Icons.Rounded.Archive,
+                    tint = Color(0xFF14B8A6),
+                    onClick = { viewModel.setArchived(conv.threadKey, true) }
                 ),
                 FrostedActionItem(
                     id = "pin",

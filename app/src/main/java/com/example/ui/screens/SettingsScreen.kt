@@ -1,6 +1,14 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,21 +42,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -75,6 +89,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -87,6 +102,7 @@ import com.example.R
 import com.example.sms.NotificationHelper
 import com.example.data.model.AppWallpaper
 import com.example.data.model.DarkModeLevel
+import com.example.data.model.SwipeAction
 import com.example.data.model.ThemeMode
 import com.example.data.model.WallpaperCategory
 import androidx.compose.foundation.text.BasicTextField
@@ -141,6 +157,7 @@ fun SettingsScreen(
     onOpenScheduled: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
+    onOpenArchived: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -161,6 +178,7 @@ fun SettingsScreen(
     }
 
     val spamCount = remember(conversations) { conversations.count { it.isSpam } }
+    val archivedCount = remember(conversations) { conversations.count { it.isArchived && !it.isBlocked } }
 
     BackHandler(enabled = activeCategory != null) {
         activeCategoryName = null
@@ -489,14 +507,76 @@ fun SettingsScreen(
                                         padding = PaddingValues(0.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        SettingsNavRow(
-                                            icon = Icons.Rounded.Schedule,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            title = "Scheduled Messages",
-                                            subtitle = "${scheduled.size} local task(s)",
-                                            onClick = onOpenScheduled,
-                                            testTag = "settings_scheduled_row"
-                                        )
+                                        Column {
+                                            SettingsNavRow(
+                                                icon = Icons.Rounded.Archive,
+                                                tint = Color(0xFF14B8A6),
+                                                title = "Archived Messages",
+                                                subtitle = "$archivedCount archived conversation(s)",
+                                                onClick = onOpenArchived,
+                                                testTag = "settings_archived_row"
+                                            )
+                                            GlassDivider()
+                                            SettingsNavRow(
+                                                icon = Icons.Rounded.Schedule,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                title = "Scheduled Messages",
+                                                subtitle = "${scheduled.size} local task(s)",
+                                                onClick = onOpenScheduled,
+                                                testTag = "settings_scheduled_row"
+                                            )
+                                        }
+                                    }
+                                }
+
+                                item(key = "cat_swipe_gestures") {
+                                    SectionLabel("SWIPE GESTURES")
+                                    val panelFill = frostedPanelFillBrush()
+                                    val panelBorder = frostedPanelBorderBrush()
+                                    val cardShape = RoundedCornerShape(24.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(cardShape)
+                                            .background(panelFill)
+                                            .border(1.1.dp, panelBorder, cardShape)
+                                            .padding(16.dp)
+                                            .testTag("settings_swipe_gestures_card")
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                SettingsIconBadge(
+                                                    icon = Icons.Rounded.Swipe,
+                                                    tint = Color(0xFF14B8A6)
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = "Swipe Left & Right Actions",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = "Choose what swiping a message or chat does",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = glass.mutedInk
+                                                    )
+                                                }
+                                            }
+                                            SwipeGesturePickerRow(
+                                                title = "Swipe Left",
+                                                selected = settings.swipeLeftAction,
+                                                onSelect = viewModel::setSwipeLeftAction,
+                                                testTagPrefix = "swipe_left"
+                                            )
+                                            GlassDivider()
+                                            SwipeGesturePickerRow(
+                                                title = "Swipe Right",
+                                                selected = settings.swipeRightAction,
+                                                onSelect = viewModel::setSwipeRightAction,
+                                                testTagPrefix = "swipe_right"
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -794,6 +874,281 @@ fun SettingsScreen(
                             }
 
                             SettingsCategory.NOTIFICATIONS -> {
+                                item(key = "cat_notif_ringtone") {
+                                    val context = LocalContext.current
+                                    var activePreviewRingtone by remember { mutableStateOf<Ringtone?>(null) }
+                                    var isPlayingPreview by remember { mutableStateOf(false) }
+
+                                    DisposableEffect(Unit) {
+                                        onDispose {
+                                            runCatching { activePreviewRingtone?.stop() }
+                                            activePreviewRingtone = null
+                                            isPlayingPreview = false
+                                        }
+                                    }
+
+                                    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+                                        contract = ActivityResultContracts.StartActivityForResult()
+                                    ) { result ->
+                                        if (result.resultCode == Activity.RESULT_OK) {
+                                            @Suppress("DEPRECATION")
+                                            val pickedUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                result.data?.getParcelableExtra(
+                                                    RingtoneManager.EXTRA_RINGTONE_PICKED_URI,
+                                                    Uri::class.java
+                                                )
+                                            } else {
+                                                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                                            }
+                                            if (pickedUri == null) {
+                                                viewModel.setNotificationRingtone(
+                                                    NotificationHelper.RINGTONE_SILENT,
+                                                    "Silent"
+                                                )
+                                            } else {
+                                                val title = runCatching {
+                                                    RingtoneManager.getRingtone(context, pickedUri)?.getTitle(context)
+                                                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Custom Ringtone"
+                                                viewModel.setNotificationRingtone(pickedUri.toString(), title)
+                                            }
+                                        }
+                                    }
+
+                                    val isDefaultTone = settings.notificationRingtoneUri.isBlank()
+                                    val isSystemTone = settings.notificationRingtoneUri == NotificationHelper.RINGTONE_SYSTEM_DEFAULT
+                                    val isSilentTone = settings.notificationRingtoneUri == NotificationHelper.RINGTONE_SILENT
+
+                                    val panelFill = frostedPanelFillBrush()
+                                    val panelBorder = frostedPanelBorderBrush()
+                                    val cardShape = RoundedCornerShape(24.dp)
+
+                                    SectionLabel("NOTIFICATION RINGTONE")
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .shadow(
+                                                elevation = if (glass.isDark) 10.dp else 8.dp,
+                                                shape = cardShape,
+                                                ambientColor = if (glass.isDark) Color(0x66000000) else Color(0x181D4E89),
+                                                spotColor = if (glass.isDark) Color(0x44000000) else Color(0x141D4E89)
+                                            )
+                                            .clip(cardShape)
+                                            .background(panelFill)
+                                            .border(1.1.dp, panelBorder, cardShape)
+                                            .padding(16.dp)
+                                            .testTag("settings_ringtone_card")
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                SettingsIconBadge(
+                                                    icon = if (isSilentTone) Icons.Rounded.VolumeOff else Icons.Rounded.MusicNote,
+                                                    tint = if (isSilentTone) glass.mutedInk else Color(0xFF0EA5E9),
+                                                    secondaryTint = Color(0xFF6366F1)
+                                                )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = settings.notificationRingtoneName.ifBlank {
+                                                            NotificationHelper.DEFAULT_RINGTONE_LABEL
+                                                        },
+                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = when {
+                                                            isDefaultTone -> "Default app notification tone"
+                                                            isSystemTone -> "Phone default notification sound"
+                                                            isSilentTone -> "Notifications play no sound"
+                                                            else -> "Custom notification sound"
+                                                        },
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = glass.mutedInk
+                                                    )
+                                                }
+                                                if (!isSilentTone) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            if (isPlayingPreview) {
+                                                                runCatching { activePreviewRingtone?.stop() }
+                                                                activePreviewRingtone = null
+                                                                isPlayingPreview = false
+                                                            } else {
+                                                                val uri = NotificationHelper.resolveRingtoneUri(
+                                                                    context,
+                                                                    settings.notificationRingtoneUri
+                                                                )
+                                                                if (uri != null) {
+                                                                    runCatching {
+                                                                        activePreviewRingtone?.stop()
+                                                                        val ringtone = RingtoneManager.getRingtone(context, uri)
+                                                                        if (ringtone != null) {
+                                                                            ringtone.play()
+                                                                            activePreviewRingtone = ringtone
+                                                                            isPlayingPreview = true
+                                                                        } else {
+                                                                            isPlayingPreview = false
+                                                                            viewModel.emitMessage("Unable to preview ringtone on this device.")
+                                                                        }
+                                                                    }.onFailure {
+                                                                        isPlayingPreview = false
+                                                                        viewModel.emitMessage("Unable to preview ringtone on this device.")
+                                                                    }
+                                                                }
+                                                            }
+                                                        },
+                                                        modifier = Modifier.testTag("settings_ringtone_preview_button")
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(36.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (glass.isDark) 0.24f else 0.14f))
+                                                                .border(
+                                                                    1.dp,
+                                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.48f),
+                                                                    CircleShape
+                                                                ),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = if (isPlayingPreview) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                                                contentDescription = if (isPlayingPreview) "Stop preview" else "Preview ringtone",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(20.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                val options = listOf(
+                                                    Triple(
+                                                        "",
+                                                        NotificationHelper.DEFAULT_RINGTONE_LABEL,
+                                                        isDefaultTone
+                                                    ),
+                                                    Triple(
+                                                        NotificationHelper.RINGTONE_SYSTEM_DEFAULT,
+                                                        "Phone Default",
+                                                        isSystemTone
+                                                    ),
+                                                    Triple(
+                                                        NotificationHelper.RINGTONE_SILENT,
+                                                        "Silent",
+                                                        isSilentTone
+                                                    )
+                                                )
+                                                options.forEach { (uriVal, label, selected) ->
+                                                    val accent = MaterialTheme.colorScheme.primary
+                                                    Surface(
+                                                        onClick = {
+                                                            runCatching { activePreviewRingtone?.stop() }
+                                                            isPlayingPreview = false
+                                                            viewModel.setNotificationRingtone(uriVal, label)
+                                                        },
+                                                        shape = RoundedCornerShape(14.dp),
+                                                        color = if (selected) {
+                                                            accent.copy(alpha = if (glass.isDark) 0.24f else 0.14f)
+                                                        } else {
+                                                            glass.glassFillSubtle
+                                                        },
+                                                        border = BorderStroke(
+                                                            width = if (selected) 1.4.dp else 1.dp,
+                                                            color = if (selected) accent.copy(alpha = 0.72f) else glass.borderTop.copy(alpha = 0.6f)
+                                                        ),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .heightIn(min = 48.dp)
+                                                            .testTag(
+                                                                when (uriVal) {
+                                                                    "" -> "ringtone_option_default"
+                                                                    NotificationHelper.RINGTONE_SYSTEM_DEFAULT -> "ringtone_option_system"
+                                                                    else -> "ringtone_option_silent"
+                                                                }
+                                                            )
+                                                    ) {
+                                                        Box(
+                                                            contentAlignment = Alignment.Center,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = if (uriVal == "") "Default Tone" else label,
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                                ),
+                                                                color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Surface(
+                                                onClick = {
+                                                    runCatching { activePreviewRingtone?.stop() }
+                                                    isPlayingPreview = false
+                                                    val existingUri = NotificationHelper.resolveRingtoneUri(
+                                                        context,
+                                                        settings.notificationRingtoneUri
+                                                    )
+                                                    val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                                                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Notification Ringtone")
+                                                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                                                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                                        putExtra(
+                                                            RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                                                            NotificationHelper.getDefaultRingtoneUri(context)
+                                                        )
+                                                        if (existingUri != null) {
+                                                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+                                                        }
+                                                    }
+                                                    runCatching {
+                                                        ringtonePickerLauncher.launch(pickerIntent)
+                                                    }.onFailure {
+                                                        viewModel.emitMessage("No system ringtone picker available on this device.")
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = glass.glassFillSubtle,
+                                                border = BorderStroke(1.dp, glass.borderTop.copy(alpha = 0.7f)),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("settings_ringtone_browse_button")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.MusicNote,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text(
+                                                        text = "Choose Another Notification Sound",
+                                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 item(key = "cat_notifs") {
                                     val context = LocalContext.current
                                     SectionLabel("ALERT PREFERENCES")
@@ -880,10 +1235,24 @@ fun SettingsScreen(
                                                 icon = Icons.Rounded.Shield,
                                                 tint = glass.danger,
                                                 title = "Spam Protector",
-                                                subtitle = "Enhanced offline rules catch phishing, .apk, remote-access & 140-series spam",
+                                                subtitle = "Automatically detects phishing, .apk, remote-access, e-challan, task scams & 140-series spam",
                                                 checked = settings.spamProtectorEnabled,
                                                 onCheckedChange = viewModel::setSpamProtectorEnabled,
                                                 testTag = "settings_spam_toggle"
+                                            )
+                                            GlassDivider()
+                                            SettingsToggleRow(
+                                                icon = Icons.Rounded.Block,
+                                                tint = glass.danger,
+                                                title = "Auto-Block Detected Spam",
+                                                subtitle = if (settings.autoBlockSpamEnabled) {
+                                                    "Active • Automatically blocks spam senders & silences alerts"
+                                                } else {
+                                                    "Off • Detected spam is moved to Inbox/Spam without blocking"
+                                                },
+                                                checked = settings.autoBlockSpamEnabled,
+                                                onCheckedChange = viewModel::setAutoBlockSpamEnabled,
+                                                testTag = "settings_auto_block_spam_toggle"
                                             )
                                             GlassDivider()
                                             SettingsToggleRow(
@@ -916,6 +1285,13 @@ fun SettingsScreen(
                                                 subtitle = "${blocked.size} blocked number(s)",
                                                 onClick = onOpenBlockedNumbers,
                                                 testTag = "settings_blocked_row"
+                                            )
+                                            GlassDivider()
+                                            Text(
+                                                text = "Note: On-device & online rules automatically catch and block known spam patterns immediately, while brand-new unknown scams can always be blocked manually.",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = glass.mutedInk,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                                             )
                                         }
                                     }
@@ -1184,9 +1560,26 @@ fun SettingsScreen(
                                                     }
                                                     if (result.savedContactName == null && info.entityName == null && categoryLabel == "Individual") {
                                                         Text(
+                                                            text = "SIM Registered Owner: Not publicly accessible (protected by carrier KYC privacy).",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.warning
+                                                        )
+                                                        Text(
                                                             text = "No public business listing found for this personal number.",
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = glass.mutedInk
+                                                        )
+                                                    } else if (result.savedContactName != null) {
+                                                        Text(
+                                                            text = "Saved Contact: ${result.savedContactName}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.success
+                                                        )
+                                                    } else if (!info.entityName.isNullOrBlank()) {
+                                                        Text(
+                                                            text = "Verified Business / Service: ${info.entityName}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = glass.success
                                                         )
                                                     }
                                                     Text(
@@ -1280,6 +1673,15 @@ fun SettingsScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column {
+                                            SettingsNavRow(
+                                                icon = Icons.Rounded.Archive,
+                                                tint = Color(0xFF14B8A6),
+                                                title = "Archived Messages",
+                                                subtitle = "$archivedCount archived conversation(s)",
+                                                onClick = onOpenArchived,
+                                                testTag = "settings_storage_archived_row"
+                                            )
+                                            GlassDivider()
                                             SettingsNavRow(
                                                 icon = Icons.Rounded.DeleteOutline,
                                                 tint = glass.danger,
@@ -1625,4 +2027,73 @@ private fun GlassDivider() {
         modifier = Modifier.padding(horizontal = 16.dp),
         color = LocalLumiGlass.current.borderBottom.copy(alpha = 0.55f)
     )
+}
+
+@Composable
+private fun SwipeGesturePickerRow(
+    title: String,
+    selected: SwipeAction,
+    onSelect: (SwipeAction) -> Unit,
+    testTagPrefix: String
+) {
+    val glass = LocalLumiGlass.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = glass.mutedInk
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SwipeAction.entries.forEach { action ->
+                val isSelected = selected == action
+                val accentColor = when (action) {
+                    SwipeAction.ARCHIVE -> Color(0xFF14B8A6)
+                    SwipeAction.DELETE -> glass.danger
+                    SwipeAction.NONE -> glass.mutedInk
+                }
+                val bgColor = if (isSelected) {
+                    accentColor.copy(alpha = if (glass.isDark) 0.24f else 0.14f)
+                } else {
+                    glass.glassFillSubtle
+                }
+                val borderColor = if (isSelected) {
+                    accentColor.copy(alpha = 0.72f)
+                } else {
+                    glass.borderTop.copy(alpha = 0.6f)
+                }
+                val textColor = when {
+                    isSelected && glass.isDark -> lerp(accentColor, Color(0xFFE6EDF7), 0.22f)
+                    isSelected -> lerp(accentColor, Color(0xFF0F172A), 0.20f)
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+                Surface(
+                    onClick = { onSelect(action) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = bgColor,
+                    border = BorderStroke(if (isSelected) 1.4.dp else 1.dp, borderColor),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("${testTagPrefix}_${action.name.lowercase()}")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = action.label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = textColor,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

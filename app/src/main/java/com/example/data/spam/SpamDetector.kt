@@ -11,10 +11,11 @@ class SpamDetector {
 
     private val shortUrlHosts = listOf(
         "bit.ly/", "tinyurl.com/", "t.co/", "is.gd/", "cutt.ly/", "rb.gy/", "shorturl.at/", "tiny.cc/",
-        "rebrand.ly/", "s.id/", "ow.ly/", "t.ly/", "wa.me/", "telegram.me/", "t.me/"
+        "rebrand.ly/", "s.id/", "ow.ly/", "t.ly/", "wa.me/", "telegram.me/", "t.me/",
+        "surl.li/", "goo.su/", "v.gd/", "cli.re/", "short.io/", "adf.ly/", "lnkd.in/"
     )
 
-    private val suspiciousTldRegex = Regex("""https?://[^\s/]+\.(xyz|top|click|loan|win|vip|icu|buzz|gq|tk|ml|cf|work|support|monster|quest)(/|\b)""")
+    private val suspiciousTldRegex = Regex("""https?://[^\s/]+\.(xyz|top|click|loan|win|vip|icu|buzz|gq|tk|ml|cf|work|support|monster|quest|cyou|cfd|sbs|shop|online|site|live)(/|\b)""")
     private val ipUrlRegex = Regex("""https?://\d{1,3}(\.\d{1,3}){3}""")
     private val shortcodeRegex = Regex("^[A-Za-z]{2}[-_][A-Za-z0-9]{3,10}$")
 
@@ -51,13 +52,38 @@ class SpamDetector {
         "install anydesk" to "Remote-access scam alert",
         "download anydesk" to "Remote-access scam alert",
         "install teamviewer" to "Remote-access scam alert",
+        "install rustdesk" to "Remote-access scam alert",
+        "download rustdesk" to "Remote-access scam alert",
         "quicksupport" to "Remote-access scam alert",
-        "apk download" to "Suspicious app sideload prompt"
+        "apk download" to "Suspicious app sideload prompt",
+        "e-challan" to "Traffic fine phishing lure",
+        "challan pending" to "Traffic fine phishing lure",
+        "traffic fine" to "Traffic fine phishing lure",
+        "delivery failed" to "Delivery phishing lure",
+        "re-attempt delivery" to "Delivery phishing lure",
+        "tax refund" to "Refund phishing scam",
+        "refund pending" to "Refund phishing scam",
+        "debit card blocked" to "Card suspension scare tactic",
+        "credit card blocked" to "Card suspension scare tactic",
+        "account deactivated" to "Account deactivation scare tactic",
+        "welcome bonus" to "Betting / casino spam lure",
+        "free bonus" to "Betting / casino spam lure",
+        "cash prize" to "Lottery / prize bait phrase",
+        "jackpot" to "Gambling / lottery spam lure",
+        "telegram task" to "Task scam recruitment",
+        "like and earn" to "Social media task scam",
+        "youtube task" to "Social media task scam",
+        "review and earn" to "Fake review task scam",
+        "rating job" to "Fake rating task scam",
+        "loan sanctioned" to "Unsolicited loan lure",
+        "fast cash" to "Predatory loan spam",
+        "claim free" to "Freebie phishing bait"
     )
 
     private val sensitiveDataRequests = listOf(
         "share otp", "send your otp", "tell me your pin", "enter cvv", "bank password",
-        "upi pin", "netbanking password", "card number and cvv", "share verification code"
+        "upi pin", "netbanking password", "card number and cvv", "share verification code",
+        "forward otp", "otp bypass", "screen share"
     )
 
     fun analyze(
@@ -122,7 +148,7 @@ class SpamDetector {
         val trimmedSender = sender.trim()
         val digits = trimmedSender.filter { it.isDigit() }
         if (digits.startsWith("140") || digits.startsWith("91140")) {
-            score += 35
+            score += 42
             reasons.add("Known telemarketing 140-series sender")
         }
         val isBulkShortcode = shortcodeRegex.matches(trimmedSender)

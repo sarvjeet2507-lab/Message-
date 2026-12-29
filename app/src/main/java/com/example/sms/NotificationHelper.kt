@@ -19,6 +19,8 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -36,20 +38,37 @@ import kotlin.math.abs
 
 object NotificationHelper {
 
-    const val CHANNEL_SMS = "lumi_incoming_sms_v2"
-    const val CHANNEL_SMS_NO_VIB = "lumi_incoming_sms_no_vib_v2"
+    const val CHANNEL_SMS = "lumi_incoming_sms_v3"
+    const val CHANNEL_SMS_NO_VIB = "lumi_incoming_sms_no_vib_v3"
     const val CHANNEL_SPAM = "lumi_spam_sms"
     const val CHANNEL_SCHEDULED = "lumi_scheduled_sms"
-    const val CHANNEL_BADGE = "lumi_unread_badge"
     const val EXTRA_OPEN_ADDRESS = "extra_open_address"
     const val EXTRA_SCHEDULED_ID = "extra_scheduled_id"
+    const val DEFAULT_RINGTONE_LABEL = "ringtone file.mp3"
+    const val RINGTONE_SILENT = "silent"
+    const val RINGTONE_SYSTEM_DEFAULT = "system_default"
 
     private const val GROUP_KEY_SMS = "com.example.sms.GROUP_INCOMING"
     private const val SUMMARY_NOTIFICATION_ID = 90001
-    private const val BADGE_NOTIFICATION_ID = 90002
     private const val ACCENT_COLOR = 0xFF1D6CE5.toInt()
     private const val AVATAR_SIZE_PX = 144
     private val SMS_VIBRATION_PATTERN = longArrayOf(0L, 180L, 90L, 180L)
+
+    fun getDefaultRingtoneUri(context: Context): Uri =
+        Uri.parse("android.resource://${context.packageName}/${R.raw.ringtone_file}")
+
+    fun resolveRingtoneUri(context: Context, ringtoneUriPref: String): Uri? = when (ringtoneUriPref) {
+        RINGTONE_SILENT -> null
+        RINGTONE_SYSTEM_DEFAULT -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        "" -> getDefaultRingtoneUri(context)
+        else -> runCatching { Uri.parse(ringtoneUriPref) }.getOrNull() ?: getDefaultRingtoneUri(context)
+    }
+
+    private fun notificationAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
     private fun immutableFlag(): Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
@@ -62,9 +81,58 @@ object NotificationHelper {
         return 10000 + (abs(normalized.hashCode()) % 39000)
     }
 
+    fun ensureSmsChannelForRingtone(
+        context: Context,
+        enableVibration: Boolean,
+        ringtoneUriPref: String
+    ): String {
+        val isDefault = ringtoneUriPref.isBlank()
+        val channelId = if (isDefault) {
+            if (enableVibration) CHANNEL_SMS else CHANNEL_SMS_NO_VIB
+        } else {
+            val hash = abs(ringtoneUriPref.hashCode()).toString(16)
+            val vibTag = if (enableVibration) "vib" else "novib"
+            "lumi_incoming_sms_r_${hash}_$vibTag"
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return channelId
+            if (manager.getNotificationChannel(channelId) == null) {
+                val baseName = if (enableVibration) {
+                    context.getString(R.string.notification_channel_sms)
+                } else {
+                    context.getString(R.string.notification_channel_sms_no_vib)
+                }
+                val channelName = if (isDefault) baseName else "$baseName (Custom Tone)"
+                val soundUri = resolveRingtoneUri(context, ringtoneUriPref)
+                val channel = NotificationChannel(
+                    channelId,
+                    channelName,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = context.getString(
+                        if (enableVibration) R.string.notification_channel_sms_desc
+                        else R.string.notification_channel_sms_no_vib_desc
+                    )
+                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                    setShowBadge(true)
+                    enableLights(true)
+                    lightColor = ACCENT_COLOR
+                    enableVibration(enableVibration)
+                    if (enableVibration) vibrationPattern = SMS_VIBRATION_PATTERN
+                    setSound(soundUri, if (soundUri != null) notificationAudioAttributes() else null)
+                }
+                manager.createNotificationChannel(channel)
+            }
+        }
+        return channelId
+    }
+
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val defaultSound = getDefaultRingtoneUri(context)
+            val audioAttrs = notificationAudioAttributes()
 
             val smsChannel = NotificationChannel(
                 CHANNEL_SMS,
@@ -78,6 +146,7 @@ object NotificationHelper {
                 lightColor = ACCENT_COLOR
                 enableVibration(true)
                 vibrationPattern = SMS_VIBRATION_PATTERN
+                setSound(defaultSound, audioAttrs)
             }
 
             val smsNoVibChannel = NotificationChannel(
@@ -91,6 +160,7 @@ object NotificationHelper {
                 enableLights(true)
                 lightColor = ACCENT_COLOR
                 enableVibration(false)
+                setSound(defaultSound, audioAttrs)
             }
 
             val spamChannel = NotificationChannel(
@@ -115,25 +185,13 @@ object NotificationHelper {
                 setShowBadge(true)
                 enableLights(true)
                 lightColor = ACCENT_COLOR
-            }
-
-            val badgeChannel = NotificationChannel(
-                CHANNEL_BADGE,
-                "Unread Count Badge",
-                NotificationManager.IMPORTANCE_MIN
-            ).apply {
-                description = "Displays the total unread messages count on the app icon badge."
-                setShowBadge(true)
-                enableLights(false)
-                enableVibration(false)
-                setSound(null, null)
+                setSound(defaultSound, audioAttrs)
             }
 
             manager.createNotificationChannel(smsChannel)
             manager.createNotificationChannel(smsNoVibChannel)
             manager.createNotificationChannel(spamChannel)
             manager.createNotificationChannel(scheduledChannel)
-            manager.createNotificationChannel(badgeChannel)
         }
     }
 
@@ -187,15 +245,16 @@ object NotificationHelper {
         photoUri: String? = null,
         hidePreview: Boolean,
         enableVibration: Boolean,
-        isSpam: Boolean
+        isSpam: Boolean,
+        ringtoneUri: String = ""
     ) {
         if (!hasNotificationPermission(context)) return
         ensureChannels(context)
 
-        val channelId = when {
-            isSpam -> CHANNEL_SPAM
-            enableVibration -> CHANNEL_SMS
-            else -> CHANNEL_SMS_NO_VIB
+        val channelId = if (isSpam) {
+            CHANNEL_SPAM
+        } else {
+            ensureSmsChannelForRingtone(context, enableVibration, ringtoneUri)
         }
         val notifId = threadNotificationId(address.ifBlank { senderDisplayName })
 
@@ -270,8 +329,13 @@ object NotificationHelper {
 
         if (!isSpam) {
             builder.setGroup(GROUP_KEY_SMS)
-            val preOreoDefaults = NotificationCompat.DEFAULT_SOUND or
-                NotificationCompat.DEFAULT_LIGHTS or
+            val soundUri = resolveRingtoneUri(context, ringtoneUri)
+            if (soundUri != null) {
+                builder.setSound(soundUri)
+            } else {
+                builder.setSilent(true)
+            }
+            val preOreoDefaults = NotificationCompat.DEFAULT_LIGHTS or
                 (if (enableVibration) NotificationCompat.DEFAULT_VIBRATE else 0)
             builder.setDefaults(preOreoDefaults)
 
@@ -460,67 +524,6 @@ object NotificationHelper {
         try {
             compatManager.notify(SUMMARY_NOTIFICATION_ID, summary)
         } catch (_: SecurityException) {
-        }
-    }
-
-    /**
-     * Synchronizes the phone's default launcher app icon badge with the exact
-     * total unread count of incoming Inbox & Chats messages (excluding blocked/spam).
-     */
-    fun updateAppIconBadgeCount(context: Context, totalUnreadCount: Int) {
-        if (!hasNotificationPermission(context)) return
-        ensureChannels(context)
-        val compatManager = NotificationManagerCompat.from(context)
-        if (totalUnreadCount <= 0) {
-            compatManager.cancel(BADGE_NOTIFICATION_ID)
-            return
-        }
-        val activeNonBadgeCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val sysManager = context.getSystemService(NotificationManager::class.java)
-            sysManager?.activeNotifications?.count {
-                it.id != BADGE_NOTIFICATION_ID &&
-                    it.id != SUMMARY_NOTIFICATION_ID &&
-                    it.notification.group == GROUP_KEY_SMS
-            } ?: 0
-        } else {
-            0
-        }
-        // Only post the silent count-sync notification when active child alerts don't already cover it
-        if (activeNonBadgeCount >= totalUnreadCount) {
-            compatManager.cancel(BADGE_NOTIFICATION_ID)
-            return
-        }
-        val remainingBadgeCount = (totalUnreadCount - activeNonBadgeCount).coerceAtLeast(1)
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val openAppPending = PendingIntent.getActivity(
-            context,
-            BADGE_NOTIFICATION_ID,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or immutableFlag()
-        )
-        val label = if (totalUnreadCount == 1) "1 unread message" else "$totalUnreadCount unread messages"
-        val notification = NotificationCompat.Builder(context, CHANNEL_BADGE)
-            .setSmallIcon(R.drawable.ic_stat_message)
-            .setColor(ACCENT_COLOR)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(label)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
-            .setNumber(remainingBadgeCount)
-            .setSilent(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setContentIntent(openAppPending)
-            .build()
-        if (canPostNotifications(context)) {
-            try {
-                compatManager.notify(BADGE_NOTIFICATION_ID, notification)
-            } catch (_: SecurityException) {
-            }
         }
     }
 

@@ -13,6 +13,7 @@ data class ConversationMetaEntity(
     val spamReasonsCsv: String = "",
     val draftText: String = "",
     val lastReadTimestamp: Long = 0L,
+    val isArchived: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
 )
 

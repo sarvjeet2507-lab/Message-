@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
@@ -60,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.MessageCategoryClassifier
 import com.example.data.model.Conversation
+import com.example.data.model.SwipeAction
 import com.example.ui.components.ConversationRowCard
 import com.example.ui.components.DefaultSmsBanner
 import com.example.ui.components.EmptyStateGlass
@@ -70,8 +72,7 @@ import com.example.ui.components.FrostedMultiSelectBar
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassSearchBar
 import com.example.ui.components.LumiBrandMark
-import com.example.ui.components.frostedPanelBorderBrush
-import com.example.ui.components.frostedPanelFillBrush
+import com.example.ui.components.SwipeableConversationRow
 import com.example.ui.theme.LocalLumiGlass
 import com.example.ui.viewmodel.LumiViewModel
 
@@ -105,7 +106,7 @@ fun InboxScreen(
         val incoming = ArrayList<Conversation>()
         var spam = 0
         for (conv in conversations) {
-            if (conv.isBlocked || !conv.hasIncomingMessage) continue
+            if (conv.isBlocked || conv.isArchived || !conv.hasIncomingMessage) continue
             if (conv.isSpam) {
                 spam++
                 if (!settings.showSpamMessages) continue
@@ -216,47 +217,12 @@ fun InboxScreen(
             }
 
             item(key = "inbox_title") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.tab_inbox),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    if (!isSelectionMode && allVisibleKeys.isNotEmpty()) {
-                        val pillFill = frostedPanelFillBrush()
-                        val pillBorder = frostedPanelBorderBrush()
-                        Row(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(pillFill)
-                                .border(1.dp, pillBorder, RoundedCornerShape(16.dp))
-                                .clickable { selectedThreadKeys = allVisibleKeys.toSet() }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag("inbox_select_all_button"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SelectAll,
-                                contentDescription = "Select all inbox messages",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "Select All",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.tab_inbox),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
             }
 
             item(key = "search_bar") {
@@ -365,27 +331,40 @@ fun InboxScreen(
                     }
                     items(pinned, key = { "pin_${it.threadKey}" }, contentType = { "conversation" }) { conv ->
                         val selected = selectedThreadKeys.contains(conv.threadKey)
-                        ConversationRowCard(
-                            conversation = conv,
+                        SwipeableConversationRow(
+                            swipeLeftAction = settings.swipeLeftAction,
+                            swipeRightAction = settings.swipeRightAction,
                             isSelectionMode = isSelectionMode,
-                            isSelected = selected,
-                            showOriginTag = true,
-                            onOpen = {
-                                if (isSelectionMode) {
-                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
-                                } else {
-                                    onOpenConversation(conv.address)
+                            onSwipeAction = { action ->
+                                when (action) {
+                                    SwipeAction.ARCHIVE -> viewModel.setArchived(conv.threadKey, true)
+                                    SwipeAction.DELETE -> pendingBulkDelete = listOf(conv.threadKey)
+                                    SwipeAction.NONE -> Unit
                                 }
-                            },
-                            onLongPress = {
-                                if (isSelectionMode) {
-                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
-                                } else {
-                                    actionMenuTarget = conv
-                                }
-                            },
-                            onTogglePin = { viewModel.togglePin(conv.threadKey) }
-                        )
+                            }
+                        ) {
+                            ConversationRowCard(
+                                conversation = conv,
+                                isSelectionMode = isSelectionMode,
+                                isSelected = selected,
+                                showOriginTag = true,
+                                onOpen = {
+                                    if (isSelectionMode) {
+                                        selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                    } else {
+                                        onOpenConversation(conv.address)
+                                    }
+                                },
+                                onLongPress = {
+                                    if (isSelectionMode) {
+                                        selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                    } else {
+                                        actionMenuTarget = conv
+                                    }
+                                },
+                                onTogglePin = { viewModel.togglePin(conv.threadKey) }
+                            )
+                        }
                     }
                 }
                 if (regular.isNotEmpty()) {
@@ -399,27 +378,40 @@ fun InboxScreen(
                     }
                     items(regular, key = { "reg_${it.threadKey}" }, contentType = { "conversation" }) { conv ->
                         val selected = selectedThreadKeys.contains(conv.threadKey)
-                        ConversationRowCard(
-                            conversation = conv,
+                        SwipeableConversationRow(
+                            swipeLeftAction = settings.swipeLeftAction,
+                            swipeRightAction = settings.swipeRightAction,
                             isSelectionMode = isSelectionMode,
-                            isSelected = selected,
-                            showOriginTag = true,
-                            onOpen = {
-                                if (isSelectionMode) {
-                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
-                                } else {
-                                    onOpenConversation(conv.address)
+                            onSwipeAction = { action ->
+                                when (action) {
+                                    SwipeAction.ARCHIVE -> viewModel.setArchived(conv.threadKey, true)
+                                    SwipeAction.DELETE -> pendingBulkDelete = listOf(conv.threadKey)
+                                    SwipeAction.NONE -> Unit
                                 }
-                            },
-                            onLongPress = {
-                                if (isSelectionMode) {
-                                    selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
-                                } else {
-                                    actionMenuTarget = conv
-                                }
-                            },
-                            onTogglePin = { viewModel.togglePin(conv.threadKey) }
-                        )
+                            }
+                        ) {
+                            ConversationRowCard(
+                                conversation = conv,
+                                isSelectionMode = isSelectionMode,
+                                isSelected = selected,
+                                showOriginTag = true,
+                                onOpen = {
+                                    if (isSelectionMode) {
+                                        selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                    } else {
+                                        onOpenConversation(conv.address)
+                                    }
+                                },
+                                onLongPress = {
+                                    if (isSelectionMode) {
+                                        selectedThreadKeys = if (selected) selectedThreadKeys - conv.threadKey else selectedThreadKeys + conv.threadKey
+                                    } else {
+                                        actionMenuTarget = conv
+                                    }
+                                },
+                                onTogglePin = { viewModel.togglePin(conv.threadKey) }
+                            )
+                        }
                     }
                 }
             }
@@ -495,12 +487,28 @@ fun InboxScreen(
             subtitle = conv.lastMessagePreview,
             items = listOf(
                 FrostedActionItem(
+                    id = "select_all",
+                    label = "Select All",
+                    subtitle = "Select all ${allVisibleKeys.size} inbox message(s)",
+                    icon = Icons.Rounded.SelectAll,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { selectedThreadKeys = allVisibleKeys.toSet() }
+                ),
+                FrostedActionItem(
                     id = "select_multiple",
                     label = "Select Multiple",
                     subtitle = "Choose multiple messages to delete",
                     icon = Icons.Rounded.CheckBox,
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = { selectedThreadKeys = setOf(conv.threadKey) }
+                ),
+                FrostedActionItem(
+                    id = "archive",
+                    label = "Archive",
+                    subtitle = "Hide from Inbox into Archived",
+                    icon = Icons.Rounded.Archive,
+                    tint = Color(0xFF14B8A6),
+                    onClick = { viewModel.setArchived(conv.threadKey, true) }
                 ),
                 FrostedActionItem(
                     id = "pin",

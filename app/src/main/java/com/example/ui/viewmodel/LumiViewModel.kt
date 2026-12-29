@@ -286,6 +286,9 @@ class LumiViewModel(
                     } else {
                         container.preferences.setLastSmsSyncTimestamp(latestTs)
                     }
+                    if (current.spamProtectorEnabled && current.autoBlockSpamEnabled) {
+                        autoBlockExistingSpam(silent = true)
+                    }
                     if (showSuccessMessage) {
                         val msg = if (addedCount > 0) {
                             "Synced $addedCount new message(s) from device."
@@ -421,6 +424,20 @@ class LumiViewModel(
         }
     }
 
+    fun setArchived(threadKey: String, archived: Boolean) {
+        viewModelScope.launch {
+            container.messageRepository.setArchived(threadKey, archived)
+            _events.emit(if (archived) "Moved to Archived." else "Restored from Archived.")
+        }
+    }
+
+    fun toggleArchive(threadKey: String) {
+        viewModelScope.launch {
+            val nowArchived = container.messageRepository.toggleArchive(threadKey)
+            _events.emit(if (nowArchived) "Moved to Archived." else "Restored from Archived.")
+        }
+    }
+
     fun setSpam(threadKey: String, isSpam: Boolean, reasons: List<String> = emptyList()) {
         viewModelScope.launch {
             container.messageRepository.setSpamStatus(threadKey, isSpam, reasons)
@@ -550,7 +567,44 @@ class LumiViewModel(
     }
 
     fun setSpamProtectorEnabled(enabled: Boolean) {
-        viewModelScope.launch { container.preferences.setSpamProtectorEnabled(enabled) }
+        viewModelScope.launch {
+            container.preferences.setSpamProtectorEnabled(enabled)
+            if (enabled && settings.value.autoBlockSpamEnabled) {
+                autoBlockExistingSpam(silent = true)
+            }
+        }
+    }
+
+    fun setAutoBlockSpamEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            container.preferences.setAutoBlockSpamEnabled(enabled)
+            if (enabled) {
+                val blockedCount = autoBlockExistingSpam(silent = true)
+                if (blockedCount > 0) {
+                    _events.emit("Auto-blocked $blockedCount detected spam sender(s).")
+                } else {
+                    _events.emit("Auto-block enabled for detected spam.")
+                }
+            }
+        }
+    }
+
+    private suspend fun autoBlockExistingSpam(silent: Boolean = false): Int {
+        val spamThreads = allConversations.value.filter { it.isSpam && !it.isBlocked }
+        var count = 0
+        for (conv in spamThreads) {
+            // Never auto-block saved contacts
+            if (conv.displayName != conv.address) continue
+            val res = container.messageRepository.blockNumber(
+                rawNumber = conv.address,
+                label = "Auto-blocked Spam"
+            )
+            if (res.isSuccess) count++
+        }
+        if (!silent && count > 0) {
+            _events.emit("Auto-blocked $count spam sender(s).")
+        }
+        return count
     }
 
     fun setShowSpamMessages(show: Boolean) {
@@ -569,6 +623,18 @@ class LumiViewModel(
         viewModelScope.launch { container.preferences.setVibrationEnabled(enabled) }
     }
 
+    fun setNotificationRingtone(uri: String, displayName: String) {
+        viewModelScope.launch {
+            container.preferences.setNotificationRingtone(uri, displayName)
+            NotificationHelper.ensureSmsChannelForRingtone(
+                context = appContext,
+                enableVibration = settings.value.vibrationEnabled,
+                ringtoneUriPref = uri
+            )
+            _events.emit("Notification ringtone set: $displayName")
+        }
+    }
+
     fun setPreferredSimId(subId: Int) {
         viewModelScope.launch { container.preferences.setPreferredSimId(subId) }
     }
@@ -583,6 +649,14 @@ class LumiViewModel(
 
     fun setUsePhoneDefaultHeaderIcon(enabled: Boolean) {
         viewModelScope.launch { container.preferences.setUsePhoneDefaultHeaderIcon(enabled) }
+    }
+
+    fun setSwipeLeftAction(action: com.example.data.model.SwipeAction) {
+        viewModelScope.launch { container.preferences.setSwipeLeftAction(action) }
+    }
+
+    fun setSwipeRightAction(action: com.example.data.model.SwipeAction) {
+        viewModelScope.launch { container.preferences.setSwipeRightAction(action) }
     }
 
     fun setWallpaper(wallpaperId: String) {

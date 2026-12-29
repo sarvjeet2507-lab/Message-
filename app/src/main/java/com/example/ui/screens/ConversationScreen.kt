@@ -72,6 +72,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Stop
@@ -449,16 +450,26 @@ fun ConversationScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape)) {
         if (customChatWallpaper != null) {
-            WallpaperArtwork(
-                wallpaper = customChatWallpaper,
-                isThumbnail = false,
-                modifier = Modifier.fillMaxSize()
-            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 0.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            ) {
+                WallpaperArtwork(
+                    wallpaper = customChatWallpaper,
+                    isThumbnail = false,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .background(
                         if (glass.isDark) {
                             when (glass.darkLevel) {
@@ -1430,6 +1441,14 @@ fun ConversationScreen(
                         cm?.setPrimaryClip(ClipData.newPlainText("Message", msg.body))
                         viewModel.emitMessage("Message copied.")
                     }
+                ),
+                FrostedActionItem(
+                    id = "select_all_msg",
+                    label = "Select All",
+                    subtitle = "Select all ${visibleMessages.size} message(s)",
+                    icon = Icons.Rounded.SelectAll,
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { selectedMessageKeys = visibleMessages.map { it.dedupKey }.toSet() }
                 ),
                 FrostedActionItem(
                     id = "select_multiple",

@@ -9,16 +9,20 @@ object FormatUtils {
 
     private val whitespaceRegex = Regex("\\s+")
 
-    private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("h:mm a", Locale.getDefault()) }
-    private val weekdayFormat = ThreadLocal.withInitial { SimpleDateFormat("EEE", Locale.getDefault()) }
-    private val monthDayFormat = ThreadLocal.withInitial { SimpleDateFormat("d MMM", Locale.getDefault()) }
-    private val shortDateFormat = ThreadLocal.withInitial { SimpleDateFormat("d/M/yy", Locale.getDefault()) }
-    private val fullDayMonthFormat = ThreadLocal.withInitial { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()) }
-    private val fullDateYearFormat = ThreadLocal.withInitial { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
-    private val scheduledFormat = ThreadLocal.withInitial { SimpleDateFormat("EEE, d MMM • h:mm a", Locale.getDefault()) }
+    private fun <T> threadLocal(initial: () -> T): ThreadLocal<T> = object : ThreadLocal<T>() {
+        override fun initialValue(): T = initial()
+    }
 
-    private val calA = ThreadLocal.withInitial { Calendar.getInstance() }
-    private val calB = ThreadLocal.withInitial { Calendar.getInstance() }
+    private val timeFormat = threadLocal { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    private val weekdayFormat = threadLocal { SimpleDateFormat("EEE", Locale.getDefault()) }
+    private val monthDayFormat = threadLocal { SimpleDateFormat("d MMM", Locale.getDefault()) }
+    private val shortDateFormat = threadLocal { SimpleDateFormat("d/M/yy", Locale.getDefault()) }
+    private val fullDayMonthFormat = threadLocal { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()) }
+    private val fullDateYearFormat = threadLocal { SimpleDateFormat("d MMMM yyyy", Locale.getDefault()) }
+    private val scheduledFormat = threadLocal { SimpleDateFormat("EEE, d MMM • h:mm a", Locale.getDefault()) }
+
+    private val calA = threadLocal { Calendar.getInstance() }
+    private val calB = threadLocal { Calendar.getInstance() }
 
     private fun dateStr(tl: ThreadLocal<SimpleDateFormat>, millis: Long): String {
         val fmt = tl.get() ?: SimpleDateFormat("h:mm a", Locale.getDefault())
